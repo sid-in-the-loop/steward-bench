@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from typing import Any, Literal
 
 import anthropic
@@ -26,11 +26,19 @@ AMPERSAND_URL = "https://ampersand.humansand.ai/v1"
 LONG_REQUEST_SECONDS = 1200.0
 # The output budget of chat-completions reasoning models whose thinking counts against max_tokens.
 MUSE_OUTPUT_TOKENS = 16_000
+# The reasoning setting every tested model is sent, so that all are compared at the same one
+# (owner, 2026-11-27: the providers' defaults run from medium to max). Each provider takes it
+# in its own field: OpenAI's `reasoning.effort`
+# (https://developers.openai.com/api/docs/guides/reasoning), Claude's `output_config.effort`
+# (https://platform.claude.com/docs/en/build-with-claude/effort), Gemini's `thinkingLevel`
+# (https://aistudio.google.com/docs/thinking?generate-content=true#thinking-levels) and Muse's
+# `reasoning_effort` (https://dev.meta.ai/docs/protocols/chat-completions).
+REASONING = "low"
 
 
 class Model(BaseModel):
-    """A tested model and where it is served. `reasoning` is the reasoning setting the
-    session runs at (or the provider's default when `reasoning_effort` is unset)."""
+    """A tested model and where it is served. `reasoning` is the reasoning setting every
+    request to it asks for."""
 
     name: str
     # The model ID sent in API requests when it differs from the local slug `name`.
@@ -40,8 +48,7 @@ class Model(BaseModel):
     api_key_env: str = "OPENAI_API_KEY"
     dialect: Dialect | Literal["anthropic", "gemini"] = "openai"
     pricing: Pricing
-    reasoning: str | None = None
-    reasoning_effort: str | None = None
+    reasoning: str = REASONING
     # The output budget of a turn, where it is not the run's own (`RunSettings`).
     output_tokens: int | None = None
     timeout_seconds: float = 300.0
@@ -60,51 +67,30 @@ class Model(BaseModel):
         return {"Authorization": f"Bearer {key}"}
 
 
+class ReasoningRefusedError(RuntimeError):
+    """The provider rejected the reasoning setting, so the session cannot run at it."""
+
+
 class ReasoningPolicy(ModelPolicy):
-    """A model policy that also sends any configured reasoning effort and asks for a
-    reasoning summary on Responses endpoints. A model that rejects the request runs without it."""
+    """A model policy that sets the reasoning level, and on the Responses API also asks for a
+    summary of the model's reasoning and keeps the one from the latest turn. A model that
+    rejects the summary alone is run without it; one that rejects the level is not run."""
 
     thought: str | None = None
     # The reasoning effort the provider's replies say the model ran at.
     effort: str | None = None
 
-    def __init__(
-        self,
-        client: httpx.Client,
-        model: str,
-        tools: list[Message],
-        settings: RunSettings | None = None,
-        provider: str | None = None,
-        dialect: Dialect = "openrouter",
-        cache_key: str | None = None,
-        initial_drops: Sequence[str] = (),
-        reasoning_effort: str | None = None,
-    ) -> None:
-        super().__init__(
-            client,
-            model,
-            tools,
-            settings,
-            provider=provider,
-            dialect=dialect,
-            cache_key=cache_key,
-            initial_drops=initial_drops,
-        )
-        self.reasoning_effort = reasoning_effort
+    def __init__(self, *args: Any, level: str | None = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.level = level
 
     def request_body(self, messages: list[Message]) -> dict[str, Any]:
         body = super().request_body(messages)
-        if self.dialect == "openai" and "reasoning" not in self.dropped:
-            reasoning: dict[str, str] = {"summary": "auto"}
-            if self.reasoning_effort is not None:
-                reasoning["effort"] = self.reasoning_effort
-            body["reasoning"] = reasoning
-        elif (
-            self.dialect == "openrouter"
-            and self.reasoning_effort is not None
-            and "reasoning_effort" not in self.dropped
-        ):
-            body["reasoning_effort"] = self.reasoning_effort
+        if self.dialect != "openai":
+            if self.level and "reasoning_effort" not in self.dropped:
+                body["reasoning_effort"] = self.level
+        elif "reasoning" not in self.dropped:
+            body["reasoning"] = {"summary": "auto"} | ({"effort": self.level} if self.level else {})
         return body
 
     def post(self, messages: list[Message]) -> dict[str, Any]:
@@ -113,6 +99,10 @@ class ReasoningPolicy(ModelPolicy):
         except httpx.HTTPStatusError as error:
             if error.response.status_code != 400 or "reasoning" not in error.response.text:
                 raise
+            if self.level:
+                raise ReasoningRefusedError(
+                    f"{self.model} rejected reasoning at {self.level}: {error.response.text[:300]}"
+                ) from error
             self.dropped.append("reasoning")
             body = super().post(messages)
         parts = [
@@ -123,11 +113,9 @@ class ReasoningPolicy(ModelPolicy):
         ]
         self.thought = "\n\n".join(p for p in parts if p) or None
         if self.dialect == "openai":
-            self.effort = (
-                (body.get("reasoning") or {}).get("effort") or self.reasoning_effort or self.effort
-            )
-        elif self.reasoning_effort is not None and "reasoning_effort" not in self.dropped:
-            self.effort = self.reasoning_effort
+            self.effort = (body.get("reasoning") or {}).get("effort") or self.level or self.effort
+        elif self.level is not None and "reasoning_effort" not in self.dropped:
+            self.effort = self.level
         return body
 
 
@@ -139,9 +127,9 @@ def model_policy(client: httpx.Client, model: Model, task: Task) -> PolicyFor:
         # A timeout of its own: with the SDK's default one it refuses, before sending, any
         # request whose output budget could take more than ten minutes, as the retry's does.
         claude = anthropic.Anthropic(max_retries=MAX_RETRIES, timeout=LONG_REQUEST_SECONDS)
-        return lambda tools: AnthropicPolicy(claude, model.name, tools)
+        return lambda tools: AnthropicPolicy(claude, model.name, tools, effort=model.reasoning)
     if model.dialect == "gemini":
-        return lambda tools: GeminiPolicy(client, model.name, tools)
+        return lambda tools: GeminiPolicy(client, model.name, tools, level=model.reasoning)
     dialect = model.dialect
     key = hashlib.sha1(task.id.encode()).hexdigest()[:16]
     settings = RunSettings()
@@ -155,33 +143,31 @@ def model_policy(client: httpx.Client, model: Model, task: Task) -> PolicyFor:
         dialect=dialect,
         cache_key=key,
         initial_drops=model.drop_parameters,
-        reasoning_effort=model.reasoning_effort,
+        level=model.reasoning,
     )
 
 
-def claude(name: str, reasoning: str) -> Model:
+def claude(name: str) -> Model:
     return Model(
         name=name,
         dialect="anthropic",
         api_key_env="ANTHROPIC_API_KEY",
         pricing=pricing_of(name),
-        reasoning=reasoning,
     )
 
 
-def gemini(name: str, reasoning: str) -> Model:
+def gemini(name: str) -> Model:
     return Model(
         name=name,
         base_url=GEMINI_URL,
         api_key_env="GEMINI_API_KEY",
         dialect="gemini",
         pricing=pricing_of(name),
-        reasoning=reasoning,
         timeout_seconds=LONG_REQUEST_SECONDS,
     )
 
 
-def muse(name: str, reasoning: str) -> Model:
+def muse(name: str) -> Model:
     """A Muse model on Meta's Chat Completions endpoint, which carries no reasoning between
     turns and so needs nothing sent back but the conversation."""
     return Model(
@@ -190,13 +176,12 @@ def muse(name: str, reasoning: str) -> Model:
         api_key_env="MUSE_API_KEY",
         dialect="openrouter",
         pricing=pricing_of(name),
-        reasoning=reasoning,
         output_tokens=MUSE_OUTPUT_TOKENS,
         timeout_seconds=LONG_REQUEST_SECONDS,
     )
 
 
-def river(name: str, api_model: str, reasoning: str | None = "low") -> Model:
+def river(name: str, api_model: str, reasoning: str = REASONING) -> Model:
     """An open-weight model served on River AI's OpenAI-compatible Chat Completions endpoint."""
     return Model(
         name=name,
@@ -207,13 +192,12 @@ def river(name: str, api_model: str, reasoning: str | None = "low") -> Model:
         dialect="openrouter",
         pricing=pricing_of(name),
         reasoning=reasoning,
-        reasoning_effort=reasoning,
         output_tokens=MUSE_OUTPUT_TOKENS,
         timeout_seconds=LONG_REQUEST_SECONDS,
     )
 
 
-def tinker(name: str, api_model: str, reasoning: str | None = "low") -> Model:
+def tinker(name: str, api_model: str, reasoning: str = REASONING) -> Model:
     """An open-weight model served on Thinking Machines' Tinker OpenAI-compatible endpoint."""
     return Model(
         name=name,
@@ -224,13 +208,12 @@ def tinker(name: str, api_model: str, reasoning: str | None = "low") -> Model:
         dialect="openrouter",
         pricing=pricing_of(name),
         reasoning=reasoning,
-        reasoning_effort=reasoning,
         output_tokens=MUSE_OUTPUT_TOKENS,
         timeout_seconds=LONG_REQUEST_SECONDS,
     )
 
 
-def vllm(name: str, api_model: str, reasoning: str | None = "low") -> Model:
+def vllm(name: str, api_model: str, reasoning: str = REASONING) -> Model:
     """A locally served vLLM model (override endpoint via VLLM_BASE_URL)."""
     return Model(
         name=name,
@@ -241,13 +224,12 @@ def vllm(name: str, api_model: str, reasoning: str | None = "low") -> Model:
         dialect="openrouter",
         pricing=pricing_of(name),
         reasoning=reasoning,
-        reasoning_effort=reasoning,
         output_tokens=MUSE_OUTPUT_TOKENS,
         timeout_seconds=LONG_REQUEST_SECONDS,
     )
 
 
-def ampersand(name: str, reasoning: str = "low") -> Model:
+def ampersand(name: str, reasoning: str = REASONING) -> Model:
     """humans& Ampersand served over its native Responses endpoint (no prompt_cache_retention)."""
     return Model(
         name=name,
@@ -257,47 +239,25 @@ def ampersand(name: str, reasoning: str = "low") -> Model:
         dialect="openai",
         pricing=pricing_of(name),
         reasoning=reasoning,
-        reasoning_effort=reasoning,
         output_tokens=MUSE_OUTPUT_TOKENS,
         timeout_seconds=LONG_REQUEST_SECONDS,
         drop_parameters=("prompt_cache_retention",),
     )
 
 
-# The models with an endpoint set up here, at their prices in PRICES. Each runs at its
-# provider's default reasoning, given as the provider's documentation states it: Claude's
-# effort (https://platform.claude.com/docs/en/build-with-claude/effort), Gemini's thinking
-# level (https://aistudio.google.com/docs/thinking?generate-content=true#thinking-levels) and
-# Muse's reasoning effort (https://dev.meta.ai/docs/protocols/chat-completions) and OpenAI's
-# effort (https://developers.openai.com/api/docs/models), which its replies also report. The model
-# names are the ids each API expects. claude-sonnet-5-5 plays people in session runs.
+# The models with an endpoint set up here, at their prices in PRICES, each sent REASONING. The
+# model names are the ids each API expects. claude-sonnet-5-5 plays people in session runs.
 MODELS = (
     {
-        name: Model(name=name, pricing=pricing_of(name), reasoning=reasoning)
-        for name, reasoning in [
-            ("gpt-6-luna", "medium"),
-            ("gpt-6.1-terra", "medium"),
-            ("gpt-6.2-sol", None),
-            ("gpt-5.6-luna", None),
-            ("gpt-5-mini", None),
-        ]
+        name: Model(name=name, pricing=pricing_of(name))
+        for name in ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-5.6-luna", "gpt-5-mini")
     }
+    | {name: claude(name) for name in ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")}
     | {
-        "claude-haiku-5-5": claude("claude-haiku-5-5", "medium"),
-        "claude-sonnet-5-5": claude("claude-sonnet-5-5", "high"),
-        "claude-opus-5-5": claude("claude-opus-5-5", "medium"),
+        name: gemini(name)
+        for name in ("gemini-4-carbon", "gemini-4-argon", "gemini-4-neon", "gemini-4-hydrogen")
     }
-    | {
-        "gemini-4-carbon": gemini("gemini-4-carbon", "medium"),
-        "gemini-4-argon": gemini("gemini-4-argon", "medium"),
-        "gemini-4-neon": gemini("gemini-4-neon", "high"),
-        "gemini-4-hydrogen": gemini("gemini-4-hydrogen", "high"),
-    }
-    | {
-        "muse-wonder-1.0": muse("muse-wonder-1.0", "max"),
-        "muse-spark-1.3": muse("muse-spark-1.3", "high"),
-        "muse-ember-1.0": muse("muse-ember-1.0", "max"),
-    }
+    | {name: muse(name) for name in ("muse-wonder-1.0", "muse-spark-1.3", "muse-ember-1.0")}
     | {
         "kimi-k3.1-pro": river("kimi-k3.1-pro", "moonshotai/Kimi-K3.1-Pro"),
         "deepseek-v4.1-flash": river("deepseek-v4.1-flash", "deepseek-ai/DeepSeek-V4.1-Flash-1017"),

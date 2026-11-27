@@ -183,3 +183,15 @@ def test_each_inherited_call_of_a_turn_gets_its_own_result() -> None:
         ("call_1", "one"),
         ("call_2", "two"),
     ]
+
+
+def test_the_effort_is_sent_only_when_one_is_given() -> None:
+    plain = FakeClient([[text("Done?")]])
+    AnthropicPolicy(plain, "claude-haiku-5-5", TOOLS).next_turn([{"role": "user", "content": "Go"}])
+    assert "output_config" not in plain.requests[0]
+    low = FakeClient([[text("Done?")]])
+    AnthropicPolicy(low, "claude-haiku-5-5", TOOLS, effort="low").next_turn(
+        [{"role": "user", "content": "Go"}]
+    )
+    assert low.requests[0]["output_config"] == {"effort": "low"}
+    assert low.requests[0]["thinking"] == {"type": "adaptive", "display": "summarized"}

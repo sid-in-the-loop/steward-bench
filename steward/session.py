@@ -521,7 +521,7 @@ class SessionRun(BaseModel):
     session_version: str
     setting: Setting
     model: str
-    # The model's reasoning setting: its provider's default, as `Model.reasoning` gives it.
+    # The reasoning setting the model ran at: the one sent, or the one its replies report.
     reasoning: str | None = None
     trial: int
     simulator: str | None = None

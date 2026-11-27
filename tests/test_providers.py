@@ -19,8 +19,10 @@ from steward.execution.policy import Message
 from steward.models import (
     LONG_REQUEST_SECONDS,
     MUSE_OUTPUT_TOKENS,
+    REASONING,
     Model,
     ReasoningPolicy,
+    ReasoningRefusedError,
     endpoint,
     model_policy,
 )
@@ -143,9 +145,9 @@ INHERITED: list[Message] = [
 
 
 @pytest.mark.parametrize("name", ["claude-opus-5-5", *GEMINI_MODELS, *MUSE_MODELS])
-def test_endpoint_accepts_each_new_model_with_its_default_reasoning(name: str) -> None:
+def test_endpoint_accepts_each_new_model_at_the_one_reasoning_setting(name: str) -> None:
     model = endpoint(name)
-    assert model.name == name and model.reasoning is not None
+    assert model.name == name and model.reasoning == REASONING == "low"
 
 
 def test_each_provider_has_its_endpoint_and_key() -> None:
@@ -156,9 +158,6 @@ def test_each_provider_has_its_endpoint_and_key() -> None:
     assert (muse.dialect, muse.api_key_env) == ("openrouter", "MUSE_API_KEY")
     assert muse.base_url == "https://api.meta.ai/v1"
     assert muse.auth_headers("k") == {"Authorization": "Bearer k"}
-    assert [endpoint(n).reasoning for n in GEMINI_MODELS] == ["medium", "medium", "high", "high"]
-    assert [endpoint(n).reasoning for n in MUSE_MODELS] == ["max", "high", "max"]
-    assert endpoint("claude-opus-5-5").reasoning == "medium"
 
 
 def test_a_stored_session_without_a_reasoning_setting_still_parses() -> None:
@@ -192,10 +191,10 @@ def test_gemini_request_has_the_generate_content_shape() -> None:
         "description": "The bash tool, as used earlier in this session.",
         "parametersJsonSchema": TOOLS[0]["function"]["parameters"],
     }
-    # Thought summaries are asked for; the thinking level and sampling are left alone.
+    # Thought summaries are asked for at the one thinking level; sampling is left alone.
     assert body["generationConfig"] == {
         "maxOutputTokens": MAX_OUTPUT_TOKENS,
-        "thinkingConfig": {"includeThoughts": True},
+        "thinkingConfig": {"includeThoughts": True, "thinkingLevel": REASONING},
     }
     assert "temperature" not in json.dumps(body)
     contents = body["contents"]
@@ -302,7 +301,7 @@ def test_a_gemini_reply_cut_off_is_asked_again_then_ends_the_shift() -> None:
     assert len(recorder.sent) == 2
 
 
-def test_muse_request_is_chat_completions_at_the_default_reasoning() -> None:
+def test_muse_request_is_chat_completions_at_the_reasoning_setting() -> None:
     model = endpoint("muse-spark-1.3")
     recorder = Recorder(model, [muse_reply({"role": "assistant", "content": "Which branch?"})])
     policy = model_policy(recorder.client, model, task())(TOOLS)
@@ -316,20 +315,20 @@ def test_muse_request_is_chat_completions_at_the_default_reasoning() -> None:
     assert body["max_tokens"] == MUSE_OUTPUT_TOKENS
     assert body["parallel_tool_calls"] is False
     assert body["prompt_cache_key"] and body["prompt_cache_retention"] == "24h"
-    assert "reasoning_effort" not in body and "reasoning" not in body
+    assert body["reasoning_effort"] == REASONING and "reasoning" not in body
     assert "temperature" not in body
     assert [m["role"] for m in body["messages"]] == [
         "system", "user", "assistant", "tool", "tool", "user"
     ]  # fmt: skip
 
 
-def test_an_openai_request_sets_no_effort_and_keeps_the_one_the_reply_reports() -> None:
+def test_an_openai_request_sets_the_effort_and_keeps_the_one_the_reply_reports() -> None:
     model = endpoint("gpt-6.2-sol")
     reply = {
         "output": [
             {"type": "message", "content": [{"type": "output_text", "text": "Which branch?"}]}
         ],
-        "reasoning": {"effort": "medium", "summary": "auto"},
+        "reasoning": {"effort": "low", "summary": "auto"},
         "usage": {"input_tokens": 10, "output_tokens": 5},
     }
     recorder = Recorder(model, [reply])
@@ -337,9 +336,9 @@ def test_an_openai_request_sets_no_effort_and_keeps_the_one_the_reply_reports() 
     assert isinstance(policy, ReasoningPolicy)
     assert policy.next_turn(INHERITED).message == "Which branch?"
     body = recorder.sent[0][2]
-    assert body["reasoning"] == {"summary": "auto"}
+    assert body["reasoning"] == {"summary": "auto", "effort": REASONING}
     assert "temperature" not in body
-    assert policy.effort == "medium"
+    assert policy.effort == "low"
 
 
 def test_muse_tool_call_reply_is_an_action_and_its_usage_is_priced() -> None:
@@ -475,7 +474,7 @@ def test_optional_parameter_is_dropped_on_422() -> None:
 def test_ampersand_endpoint_and_request_body_omit_cache_retention() -> None:
     model = endpoint("ampersand-v0.1")
     assert (model.dialect, model.api_key_env) == ("openai", "AMPERSAND_API_KEY")
-    assert (model.reasoning, model.reasoning_effort) == ("low", "low")
+    assert model.reasoning == "low"
     assert model.drop_parameters == ("prompt_cache_retention",)
     assert (model.pricing.prompt, model.pricing.cached, model.pricing.completion) == (
         1.00,
@@ -502,7 +501,7 @@ def test_ampersand_endpoint_and_request_body_omit_cache_retention() -> None:
 def test_river_and_tinker_send_low_reasoning_effort_and_drop_on_422() -> None:
     for name in ("glm-5.3", "tinker-qwen4-35b-a3b"):
         model = endpoint(name)
-        assert (model.reasoning, model.reasoning_effort) == ("low", "low")
+        assert model.reasoning == "low"
         recorder = Recorder(
             model, [muse_reply(muse_call(REPORT_TOOL, {"report": "ok"}), "tool_calls")]
         )
@@ -527,10 +526,21 @@ def test_river_and_tinker_send_low_reasoning_effort_and_drop_on_422() -> None:
         "test/reject-effort",
         smoke.TOOLS,
         dialect="openrouter",
-        reasoning_effort="low",
+        level="low",
     )
     assert policy.next_turn([{"role": "user", "content": "hi"}]).report == "ok"
     assert len(seen) == 2
     assert "reasoning_effort" in seen[0]
     assert "reasoning_effort" not in seen[1]
     assert policy.effort is None
+
+
+def test_a_model_that_rejects_the_reasoning_setting_is_not_run_without_it() -> None:
+    model = endpoint("gpt-6.2-sol")
+    refusal = httpx.Response(400, json={"error": {"message": "unsupported reasoning.effort"}})
+    client = httpx.Client(
+        base_url=model.base_url, transport=httpx.MockTransport(lambda request: refusal)
+    )
+    policy = model_policy(client, model, task())(TOOLS)
+    with pytest.raises(ReasoningRefusedError, match="rejected reasoning at low"):
+        policy.next_turn(INHERITED)

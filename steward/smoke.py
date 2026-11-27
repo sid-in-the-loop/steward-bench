@@ -69,9 +69,13 @@ def bound_usd(model: Model) -> float:
 def smoke_policy(client: httpx.Client, model: Model) -> Policy:
     if model.dialect == "anthropic":
         claude = anthropic.Anthropic(max_retries=MAX_RETRIES, timeout=LONG_REQUEST_SECONDS)
-        return AnthropicPolicy(claude, model.name, TOOLS, max_tokens=OUTPUT_TOKENS)
+        return AnthropicPolicy(
+            claude, model.name, TOOLS, max_tokens=OUTPUT_TOKENS, effort=model.reasoning
+        )
     if model.dialect == "gemini":
-        return GeminiPolicy(client, model.name, TOOLS, output_tokens=OUTPUT_TOKENS)
+        return GeminiPolicy(
+            client, model.name, TOOLS, output_tokens=OUTPUT_TOKENS, level=model.reasoning
+        )
     settings = RunSettings(max_tokens_per_turn=OUTPUT_TOKENS)
     return ReasoningPolicy(
         client,
@@ -80,7 +84,7 @@ def smoke_policy(client: httpx.Client, model: Model) -> Policy:
         settings,
         dialect=model.dialect,
         initial_drops=model.drop_parameters,
-        reasoning_effort=model.reasoning_effort,
+        level=model.reasoning,
     )
 
 

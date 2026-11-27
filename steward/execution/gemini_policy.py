@@ -82,9 +82,11 @@ class GeminiPolicy:
         model: str,
         tools: list[Message],
         output_tokens: int = MAX_OUTPUT_TOKENS,
+        level: str | None = None,
     ) -> None:
         self.client = client
         self.model = model
+        self.level = level
         self.tools = gemini_tools(tools)
         self.output_tokens = output_tokens
         self.usage = Usage()
@@ -172,10 +174,11 @@ class GeminiPolicy:
         body: dict[str, Any] = {
             "contents": contents,
             "tools": self.tools,
-            # Thought summaries only; the thinking level stays at the model's default.
+            # Thought summaries, at the thinking level given or the model's default.
             "generationConfig": {
                 "maxOutputTokens": self.output_tokens,
-                "thinkingConfig": {"includeThoughts": True},
+                "thinkingConfig": {"includeThoughts": True}
+                | ({"thinkingLevel": self.level} if self.level else {}),
             },
         }
         if system:
