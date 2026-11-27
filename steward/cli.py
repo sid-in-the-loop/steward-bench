@@ -145,8 +145,7 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
             f"{model.name}: {len(todo)} of {len(jobs)} sessions to run, about ${dollars:.2f} "
             f"for the tested model (tokens from {source})"
         )
-        if model.reasoning is not None:
-            line += f", reasoning at its provider's default ({model.reasoning})"
+        line += f", reasoning at {model.reasoning}"
         for sim, profile in played:
             assumed = sum(session_usd(sim.pricing, profile, job.setting.shifts) for job in todo)
             line += (

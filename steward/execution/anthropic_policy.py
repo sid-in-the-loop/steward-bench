@@ -61,7 +61,8 @@ def claude_tools(tools: list[Message]) -> list[dict[str, Any]]:
 class AnthropicPolicy:
     """Asks a Claude model for the next turn. A call to the report tool ends the run, any
     other tool call is an action, and plain text is a message to the principal. Thinking is
-    left at the model's default and its summary is kept as the turn's thought."""
+    adaptive at the effort given, the model's default where none is, and its summary is kept
+    as the turn's thought."""
 
     thought: str | None = None
 
@@ -71,9 +72,11 @@ class AnthropicPolicy:
         model: str,
         tools: list[Message],
         max_tokens: int = MAX_TOKENS,
+        effort: str | None = None,
     ) -> None:
         self.client = client
         self.model = model
+        self.effort = effort
         self.tools = claude_tools(tools)
         # The output budget of a request; its one retry gets twice as much.
         self.max_tokens = max_tokens
@@ -166,6 +169,7 @@ class AnthropicPolicy:
             thinking={"type": "adaptive", "display": "summarized"},
             # The newest block is cached, so each request reads everything before it.
             cache_control={"type": "ephemeral"},
+            **({"output_config": {"effort": self.effort}} if self.effort else {}),
         )
         self._count(response.usage)
         return response
