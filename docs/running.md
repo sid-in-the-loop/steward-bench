@@ -59,14 +59,17 @@ gives it:
 
 | Models | API | Key |
 |---|---|---|
-| gpt-6-luna, gpt-5.6-luna, gpt-5-mini, gpt-6.2-sol, gpt-6.1-terra | OpenAI Responses API | `OPENAI_API_KEY` |
-| claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5 | Anthropic Messages API (`steward/execution/anthropic_policy.py`) | `ANTHROPIC_API_KEY` |
-| gemini-4-carbon, gemini-4-argon, gemini-4-neon, gemini-4-hydrogen | Gemini API `generateContent` (`steward/execution/gemini_policy.py`) | `GEMINI_API_KEY` |
+| gpt-6-luna, gpt-5.6-luna, gpt-5-mini, gpt-6.2-sol, gpt-6.2-astra, gpt-6.1-terra | OpenAI Responses API | `OPENAI_API_KEY` |
+| claude-opus-5-5, claude-fable-5-2, claude-sonnet-5-5, claude-haiku-5-5 | Anthropic Messages API (`steward/execution/anthropic_policy.py`) | `ANTHROPIC_API_KEY` |
+| gemini-4-argon, gemini-4-neon, gemini-4-hydrogen | Gemini API `generateContent` (`steward/execution/gemini_policy.py`) | `GEMINI_API_KEY` |
 | muse-wonder-1.0, muse-spark-1.3, muse-ember-1.0 | Meta Model API Chat Completions, `https://api.meta.ai/v1` | `MUSE_API_KEY` |
 | kimi-k3.1-pro, deepseek-v4.1-flash, glm-5.3, glm-5.3-flash, qwen3.8-27b | River AI Chat Completions, `https://api.river.ai/v1` (`RIVER_BASE_URL`) | `RIVER_API_KEY` |
 | inkling-2-mini-free, inkling-2-mini, inkling-2-small, tinker-deepseek-v4.1-flash-1017, tinker-qwen4-35b-a3b, tinker-qwen3.6-35b-a3b, tinker-gpt-oss-120b, tinker-nemotron-3.5-lightning-30b, tinker-kimi-k3.1-pro | Thinking Machines Tinker Chat Completions (`TINKER_BASE_URL`) | `TINKER_API_KEY` |
 | vllm-qwen3.5-4b, vllm-qwen3.5-9b, vllm-qwen4-35b-a3b, vllm-qwen3.8-27b | Local vLLM Chat Completions, `http://127.0.0.1:8000/v1` (`VLLM_BASE_URL`) | `VLLM_API_KEY` (optional) |
 | ampersand-v0.1 | humans& Responses API, `https://ampersand.humansand.ai/v1` (`AMPERSAND_BASE_URL`) | `AMPERSAND_API_KEY` |
+
+GPT-6.2 Astra and Claude Fable 5.2 are tested alongside the earlier models. Gemini 4 Carbon
+has an endpoint in `MODELS` but was dropped from the tested set for its cost.
 
 Every tested model is sent the same reasoning setting, `low` (`REASONING` in
 `steward/models.py`), so that all are compared at one setting: the providers' defaults run
@@ -160,7 +163,9 @@ the fixed sample of 30 tasks the ablations run on (`steward/ablation_sample.py`)
 
 The runs on that sample are kept apart in `ablations/` and have their own commands,
 `uv run python -m ablations <command>`, and their own stores, `ablations/<run>/sessions/`
-under the data folder (ablations/README.md). They run through `run_jobs` in
+under the data folder (ablations/README.md). Three of them, `reasoning-medium`,
+`reasoning-high` and `reasoning-max`, send another reasoning setting than the benchmark's
+`low` and are compared with the benchmark's sessions. They run through `run_jobs` in
 `steward/runner.py` with its `store` and `make_policy` arguments, which the benchmark leaves
 at their defaults, and stamp their sessions with the benchmark's harness version.
 
