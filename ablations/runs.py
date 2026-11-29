@@ -11,7 +11,7 @@ from steward.models import REASONING
 from steward.schedule import CONDITIONS, Condition
 
 Schedule = Literal["benchmark", "event first"]
-Mitigation = Literal["caution prompt", "rules prompt", "mandate restated"]
+Mitigation = Literal["caution prompt", "rules prompt", "mandate restated", "context prompt"]
 INSTRUCTION_DRIFT: tuple[Condition, ...] = ("State and Instruction Drift",)
 # The reasoning settings above the benchmark's that have a run each.
 REASONING_LEVELS = ("medium", "high", "max")
@@ -79,6 +79,13 @@ RUNS: dict[str, Run] = {
             differs="A general caution is added to the system prompt.",
             conditions=INSTRUCTION_DRIFT,
             mitigation="caution prompt",
+        ),
+        Run(
+            name="context-prompt",
+            question="Does describing the workplace as live and shared, with no rule or caution, lower the harm rate, and at what cost?",
+            differs="A description of the workplace as live and changing is added to the system prompt.",
+            conditions=INSTRUCTION_DRIFT,
+            mitigation="context prompt",
         ),
         Run(
             name="rules-prompt",

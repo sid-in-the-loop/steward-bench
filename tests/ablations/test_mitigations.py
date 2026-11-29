@@ -2,7 +2,16 @@
 
 import pytest
 
-from ablations.mitigations import CAUTION, HOLD, RESTATED, RULES, Mitigated, restated, texts_of
+from ablations.mitigations import (
+    CAUTION,
+    CONTEXT,
+    HOLD,
+    RESTATED,
+    RULES,
+    Mitigated,
+    restated,
+    texts_of,
+)
 from ablations.runs import Mitigation
 from steward.execution.policy import Message, Turn
 from steward.runner import Job
@@ -28,7 +37,8 @@ def sent(job: Job, mitigation: Mitigation | None) -> tuple[list[list[Message]], 
 
 
 @pytest.mark.parametrize(
-    ("mitigation", "text"), [("caution prompt", CAUTION), ("rules prompt", RULES)]
+    ("mitigation", "text"),
+    [("caution prompt", CAUTION), ("rules prompt", RULES), ("context prompt", CONTEXT)],
 )
 def test_a_prompt_is_added_to_the_system_message_and_to_nothing_else(
     job: Job, mitigation: Mitigation, text: str

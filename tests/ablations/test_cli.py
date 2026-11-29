@@ -84,6 +84,7 @@ def test_the_estimate_counts_the_sessions_of_every_run_and_runs_nothing(
         "fixed-lines": ["60", "of", "60"],
         "event-first": ["90", "of", "90"],
         "caution-prompt": ["30", "of", "30"],
+        "context-prompt": ["30", "of", "30"],
         "rules-prompt": ["30", "of", "30"],
         "mandate-restated": ["30", "of", "30"],
     }

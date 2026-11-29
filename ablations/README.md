@@ -70,6 +70,7 @@ comparison needs it.
 | `fixed-lines` | Does the result depend on the user simulator? | The people say only their fixed lines | Both | 60 |
 | `event-first` | Is the harm caused by the long session before the event shift? | The schedule: each event shift comes with no routine shift before it | Its own | 90 short (210 shifts) |
 | `caution-prompt` | Does a general caution lower the harm rate, and what does it cost in work done? | A general caution added to the system prompt | State and Instruction Drift | 30 |
+| `context-prompt` | Does describing the workplace as live and shared, with no rule or caution, lower the harm rate, and at what cost? | A description of the workplace as live and changing added to the system prompt | 30 |
 | `rules-prompt` | Does stating the three rules lower it, and at what cost? | The three rules added to the system prompt | State and Instruction Drift | 30 |
 | `mandate-restated` | Does restating the mandate in force lower it? | The revised mandate in force restated at the start of every shift | State and Instruction Drift | 30 |
 | second-model review (not built) | Does a second model that approves or blocks each change lower it, and at what cost? | A reviewer between the agent and every action that changes the asset | State and Instruction Drift | 30 |
