@@ -156,6 +156,14 @@ says which. `--tasks` takes a file of task IDs, one a line, such as `tasks/ablat
 the fixed sample of 30 tasks the ablations run on (`steward/ablation_sample.py`).
 `run` prints the same estimate for the sessions not yet stored.
 
+## Ablation and mitigation runs
+
+The runs on that sample are kept apart in `ablations/` and have their own commands,
+`uv run python -m ablations <command>`, and their own stores, `ablations/<run>/sessions/`
+under the data folder (ablations/README.md). They run through `run_jobs` in
+`steward/runner.py` with its `store` and `make_policy` arguments, which the benchmark leaves
+at their defaults, and stamp their sessions with the benchmark's harness version.
+
 ## Probing the simulator
 
     steward probe [--task ID] [--simulator-model M] [--workers N] [--confirm]

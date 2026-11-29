@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict
 
 from steward.config import Settings
 from steward.execution.policy import Message, Policy, Usage, remember_drops
-from steward.models import Model, model_policy
+from steward.models import Model, PolicyFor, model_policy
 from steward.rate_log import log_while, rate_log
 from steward.schedule import (
     Condition,
@@ -288,6 +288,19 @@ def failed_path(settings: Settings, model: str) -> Path:
     return settings.paths.outputs / "sessions" / f"{model}.failed.jsonl"
 
 
+def failed_beside(store: Path) -> Path:
+    """The failed-session log that belongs to a session file kept outside the benchmark's."""
+    return store.with_name(f"{store.stem}.failed.jsonl")
+
+
+# Makes the policy of one job's session from the tools it is offered.
+PolicyMaker = Callable[[httpx.Client, Model, Job], PolicyFor]
+
+
+def benchmark_policy(client: httpx.Client, model: Model, job: Job) -> PolicyFor:
+    return model_policy(client, model, job.task)
+
+
 def failures_of(path: Path) -> dict[tuple[object, ...], int]:
     """How many times each session key and simulator is recorded as failed by the tested
     model's own error."""
@@ -383,6 +396,8 @@ def run_jobs(
     deadline: Deadline | None = None,
     retry_failed: bool = False,
     expected: Callable[[Job], float] | None = None,
+    store: Path | None = None,
+    make_policy: PolicyMaker = benchmark_policy,
 ) -> list[SessionRun]:
     """Run every job not already in the model's session file, at most `workers` at once.
     With `start` below `workers` the number at once begins there and follows the provider's
@@ -390,8 +405,12 @@ def run_jobs(
     client, so for those only the load counts. A job that would not finish before the
     deadline is not started. Each finished session is appended at once, so an interrupted
     command resumes where it stopped. A session that failed `FAILURE_LIMIT` times by the
-    tested model's own error is not tried again unless `retry_failed`."""
-    path = sessions_path(settings, model.name)
+    tested model's own error is not tried again unless `retry_failed`. With `store` the
+    sessions and their failures are kept in that file and the log beside it and the
+    benchmark's own are neither read nor written; `make_policy` replaces the benchmark's
+    policy. Both are for runs that are not the benchmark (ablations/)."""
+    path = store or sessions_path(settings, model.name)
+    failures = failed_beside(store) if store else failed_path(settings, model.name)
     path.parent.mkdir(parents=True, exist_ok=True)
     with holding(path):
         return run_held(
@@ -406,6 +425,8 @@ def run_jobs(
             path,
             retry_failed,
             expected,
+            failures,
+            make_policy,
         )
 
 
@@ -421,13 +442,15 @@ def run_held(
     path: Path,
     retry_failed: bool = False,
     expected: Callable[[Job], float] | None = None,
+    failures_path: Path | None = None,
+    make_policy: PolicyMaker = benchmark_policy,
 ) -> list[SessionRun]:
     """`run_jobs` once the model's session file is held."""
     dropped = drop_faulty_sessions(path)
     if dropped:
         print(f"{model.name}: {dropped} sessions hit a machine fault and will be run again")
     played_by = getattr(simulator, "model", None)
-    failures_path = failed_path(settings, model.name)
+    failures_path = failures_path or failed_path(settings, model.name)
     failed_before = {} if retry_failed else failures_of(failures_path)
     todo = []
     given_up = 0
@@ -485,7 +508,7 @@ def run_held(
 
     def attempt(job: Job, policies: list[Policy]) -> SessionRun | FailureKind:
         policies.clear()
-        made = model_policy(client, model, job.task)
+        made = make_policy(client, model, job)
 
         def policy_for(tools: list[Message]) -> Policy:
             policies.append(made(tools))

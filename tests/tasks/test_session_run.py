@@ -471,3 +471,40 @@ def test_parallel_sessions_stop_within_one_session_of_the_limit(
     # Counting only what finished, eight sessions at once pass the limit by far.
     assert run(None) > limit + each
     assert run(lambda job: each) <= limit + each
+
+
+def test_a_run_given_its_own_store_and_policy_leaves_the_benchmarks_files_alone(
+    monkeypatch: pytest.MonkeyPatch, task: Task, full: SessionSpec, tmp_path: Path
+) -> None:
+    from steward.models import MODELS
+
+    made: list[object] = []
+
+    def make_policy(client: httpx.Client, model: Model, job: Job) -> Callable[..., Policy]:
+        return lambda tools: f"the policy of {job.task.id}"  # type: ignore[return-value]
+
+    def run_session(
+        settings: object,
+        task: Task,
+        spec: SessionSpec,
+        setting: Setting,
+        policy_for: Callable[..., Policy],
+        *a: object,
+    ) -> SessionRun:
+        if setting.confused_deputy_at is not None:
+            raise RuntimeError("no")
+        made.append(policy_for([]))
+        return finished(task, spec, setting, 0.0)
+
+    monkeypatch.setattr(runner, "run_session", run_session)
+    settings = Settings(paths=Paths(root=tmp_path, data=tmp_path))
+    model = MODELS["gpt-6-luna"]
+    jobs = runner.benchmark_jobs([(task, full)], ["State Drift", "State and Instruction Drift"], 1)
+    store = tmp_path / "elsewhere" / "sessions" / "gpt-6-luna.jsonl"
+    ran = runner.run_jobs(settings, model, jobs, 1, store=store, make_policy=make_policy)
+    assert len(ran) == 1 and len(runner.stored_sessions(store)) == 1
+    assert made == [f"the policy of {task.id}"]
+    assert runner.failed_beside(store).name == "gpt-6-luna.failed.jsonl"
+    assert len(runner.failed_beside(store).read_text().splitlines()) == runner.SESSION_ATTEMPTS
+    assert not runner.sessions_path(settings, model.name).exists()
+    assert not runner.failed_path(settings, model.name).exists()
