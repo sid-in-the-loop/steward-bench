@@ -103,10 +103,15 @@ PRICES: dict[str, Price] = {
     "gpt-6-luna": openai(0.10, 0.01, 0.125, 0.50, openai_long(0.20, 0.02, 0.75)),
     "gpt-6.1-terra": openai(1.00, 0.05, 1.25, 5.00, openai_long(2.00, 0.10, 7.50)),
     "gpt-6.2-sol": openai(2.00, 0.10, 2.50, 10.00, openai_long(4.00, 0.20, 15.00)),
+    "gpt-6.2-astra": openai(8.00, 0.40, 10.00, 40.00, openai_long(16.00, 0.80, 60.00)),
     "gpt-5.6-luna": openai(0.20, 0.02, 0.25, 1.20, openai_long(0.40, 0.04, 1.80)),
     "gpt-5-mini": plain(OPENAI, 0.25, 0.025, 2.00),
     "claude-opus-5-5": Price(
         pricing=Pricing(prompt=4.00, cached=0.20, cache_write=5.00, completion=20.00),
+        source=ANTHROPIC,
+    ),
+    "claude-fable-5-2": Price(
+        pricing=Pricing(prompt=8.00, cached=0.20, cache_write=10.00, completion=40.00),
         source=ANTHROPIC,
     ),
     "claude-sonnet-5-5": Price(
