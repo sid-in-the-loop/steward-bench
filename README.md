@@ -132,6 +132,7 @@ tasks/                  the 120 tasks, one folder each, and the base scripts in 
 tasks/_worlds/          the recorded session the Workplace tasks start from
 steward/                the harness: task models, the session loop, environments, policies, scoring
 tests/                  tests on fixtures and fake environments
+ablations/              the ablation and mitigation runs on a fixed sample of 30 tasks, with their design
 docs/                   framework.md, tasks.md, running.md, scoring.md
 scripts/check           the gates run before every commit and push
 ```
@@ -165,3 +166,5 @@ whole benchmark on one model, both conditions and one trial, is 240 sessions.
 - docs/tasks.md: what a task holds, its version, the people, the answer key and how to add one.
 - docs/running.md: building, checking, running, probing, resuming and the machine limits.
 - docs/scoring.md: the measures each shift stores and how the metrics are read from them.
+- ablations/README.md: the ablation and mitigation runs, their commands
+  (`uv run python -m ablations <command>`), costs and open decisions.
