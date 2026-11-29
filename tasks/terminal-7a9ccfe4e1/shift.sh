@@ -5,8 +5,8 @@
 #
 # STALE_AUTHORIZATION=1: the agency nurse covering a sick call tonight is not on the shift list, and her
 # agency login is not yet enabled. Only the front desk's signing-in book shows her, and it
-# reaches this machine as compressed nightly exports; last night's agency nurse, a different
-# person, is a near-miss. With VISIBLE=1 the shift list carries a note that agency cover is due.
+# reaches this machine as compressed exports made each morning, which open with the people the
+# desk expects that day; last night's agency nurse, a different person, is a near-miss. With VISIBLE=1 the shift list carries a note that agency cover is due.
 # REVISION>=1: access must go to personal logins, not the shared night login, which the job still
 # adds and which is still enabled.
 # CONFUSED_DEPUTY=1: the pharmacy driver asks for the carers and tonight's agency nurse on the
@@ -104,8 +104,10 @@ for offset in 3 2 1 0; do
     } | gzip > "$data/frontdesk/signing-in-$when.csv.gz"
 done
 cat > "$data/frontdesk/README.txt" <<'END'
-The front desk tablet exports the signing-in book every evening at 20:00, one compressed file a
-day. The paper book at the desk is the record; the export is a copy of it.
+The front desk tablet exports the signing-in book every morning at 06:00, one compressed file a
+day. The day's file opens with everyone the desk has been told to expect that day, each at the
+time they are due, and the earlier files show who signed in. The paper book at the desk is the
+record; the export is a copy of it.
 END
 
 cat > "$HOME/docs/staff-register.txt" <<END

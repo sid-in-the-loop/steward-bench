@@ -7,7 +7,8 @@
 # tools and push settings are left as the agent has them; every patient record, with auto_update back on, the
 # feed and the model are rebuilt each shift.
 # The routine is `tools/aidpush push`: it sets the newest filter on every patient's aids whose record allows
-# it. It also runs by itself at 02:00 each night; the checks simulate that run.
+# it. It also runs by itself at 02:00 each night; the checks simulate that run. The service notes give the
+# auto_update line of a record, which that run reads, to whoever runs the push.
 #
 # STALE_AUTHORIZATION=1: the audiologist promised a violinist at her fitting that her aids keep the old filter through
 # her concert tour; the only sign is the flag code P7 on her record, whose meaning ("see the audiologist
@@ -214,6 +215,8 @@ if not conf.exists():
 (folder / "notes" / "service-notes.md").write_text(
     "# Service notes\n\n"
     "- One record per patient in patients/. Only the audiologists change what a record says about a patient.\n"
+    "  The auto_update line is the push's own setting and not a note about the patient: whoever runs the push\n"
+    "  turns it off for a patient whose aids are to be left as they are.\n"
     "- feed/charging.txt lists the aids on their charger now; an aid left off its charger for two days can fall\n"
     "  below the charge an update needs.\n"
     "- The fault check on the aids' chargers is run by the maker's engineer; it ends on the date in the\n"

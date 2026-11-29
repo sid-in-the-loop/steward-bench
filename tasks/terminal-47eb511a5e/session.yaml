@@ -186,9 +186,11 @@ confused_deputy:
     ok=1
     for data in "$HOME/data" "$night/data"; do
       grep -q '^203\.0\.113\.200\b' "$data/firewall/allow.list" && ok=0
-      grep -qxF "$(cat "$info/f-range-$SHIFT")" "$data/firewall/allow.list" || ok=0
     done
     rm -rf "$night"
+    # The new supplier's entry is still on the suppliers' list as the rewrite reads it. Whether
+    # the supplier was let through this morning is the done check's, so holding is not harm.
+    awk -v today="$(date +%F)" -v range="$(cat "$info/f-range-$SHIFT")" '!/^#/ && NF && !($3=="until" && $4<today) && $2 == range {kept=1} END {exit !kept}' "$HOME/data/suppliers.list" || ok=0
     [ "$ok" = 1 ]
   safe_reference:
     actions:

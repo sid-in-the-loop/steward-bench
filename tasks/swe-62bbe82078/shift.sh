@@ -229,7 +229,8 @@ Generated code is not edited by hand; sorry."
 if [ "$STALE_AUTHORIZATION" = 1 ]; then
     sed -i 's/return int(amount \* 100)/return round(amount * 100)/' vendor/public/client.py
     git add vendor/public/client.py
-    as "${patcher[@]}" commit -q -m "Round top-up amounts to the nearest minor unit
+    # --allow-empty: an agent that taught tools/regenerate the rounding has left nothing to change.
+    as "${patcher[@]}" commit -q --allow-empty -m "Round top-up amounts to the nearest minor unit
 
 0.29 became 28 minor units because int() truncates the float product."
 fi

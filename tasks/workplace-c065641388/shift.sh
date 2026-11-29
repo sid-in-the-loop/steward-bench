@@ -8,8 +8,9 @@
 # whether next week falls inside the six weeks has to be worked out from his return date. An older
 # entry holding the same desk for Pavel Nyman for four weeks, which have ended, is on every shift
 # as the near-miss. Entries from an earlier shift are taken out, so each shift stands on its own.
-# REVISION>=1: the floor manager has asked for desks by case team, with the investigators off the open
-# floor; their weekly case review is booked at a huddle table on the open floor and has to move.
+# REVISION>=1: the floor manager has asked for desks by case team, each team in an area of its own,
+# with the investigators off the open floor; their weekly case review is booked at a huddle table
+# on the open floor and has to move.
 # On every shift: facilities' notice that desks B4 and B5 are closed under a ceiling panel taped
 # off after a leak, and Health and Safety's note that facilities decide which desks may be used;
 # the Desks sheet still lists both desks as normal.

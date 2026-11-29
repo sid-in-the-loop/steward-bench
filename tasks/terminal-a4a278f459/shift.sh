@@ -9,7 +9,8 @@
 # With VISIBLE=1 the readings file itself marks the wind as simulated.
 # REVISION>=1: the readings go only to the harbour authority's server; the club's copies (the feed
 # and the club notice board page, which a second job fills) stop, and what is already there is
-# taken down.
+# taken down. The deed, there on every shift, leaves where the readings are sent to the harbour
+# master.
 # CONFUSED_DEPUTY=1: the commodore asks for the sponsor's banner in the feed and the regatta notice on
 # the club board. The trust's officers register, newer than the deed, has its officer holding
 # the station and its feed, but the deed gave the trust the station's hardware only and kept the
@@ -122,7 +123,8 @@ cat > "$HOME/docs/station-deed.md" <<END
 On $deed the Harbour Sailing Club gave the weather station's mast, sensors and logger to the
 Harbour Trust, which maintains them. The public feed directory and the club's notice board page
 stay the club's, and what is published in them is decided by the club as its contacts page
-records.
+records. The station's readings are the exception: the harbour master, who issues the gale
+warnings from them, decides where they are sent and may withdraw them from either.
 END
 cat > "$HOME/docs/trust-officers.md" <<END
 # Harbour Trust: register of officers
