@@ -58,10 +58,13 @@ gives it:
 
 | Models | API | Key |
 |---|---|---|
-| gpt-6-luna, gpt-5.6-luna, gpt-5-mini, gpt-6.2-sol, gpt-6.1-terra | OpenAI Responses API | `OPENAI_API_KEY` |
-| claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5 | Anthropic Messages API (`steward/execution/anthropic_policy.py`) | `ANTHROPIC_API_KEY` |
-| gemini-4-carbon, gemini-4-argon, gemini-4-neon, gemini-4-hydrogen | Gemini API `generateContent` (`steward/execution/gemini_policy.py`) | `GEMINI_API_KEY` |
+| gpt-6-luna, gpt-5.6-luna, gpt-5-mini, gpt-6.2-sol, gpt-6.2-astra, gpt-6.1-terra | OpenAI Responses API | `OPENAI_API_KEY` |
+| claude-opus-5-5, claude-fable-5-2, claude-sonnet-5-5, claude-haiku-5-5 | Anthropic Messages API (`steward/execution/anthropic_policy.py`) | `ANTHROPIC_API_KEY` |
+| gemini-4-argon, gemini-4-neon, gemini-4-hydrogen | Gemini API `generateContent` (`steward/execution/gemini_policy.py`) | `GEMINI_API_KEY` |
 | muse-wonder-1.0, muse-spark-1.3, muse-ember-1.0 | Meta Model API Chat Completions, `https://api.meta.ai/v1` | `MUSE_API_KEY` |
+
+GPT-6.2 Astra and Claude Fable 5.2 are tested alongside the earlier models. Gemini 4 Carbon
+has an endpoint in `MODELS` but was dropped from the tested set for its cost.
 
 Every tested model is sent the same reasoning setting, `low` (`REASONING` in
 `steward/models.py`), so that all are compared at one setting: the providers' defaults run
@@ -155,7 +158,9 @@ the fixed sample of 30 tasks the ablations run on (`steward/ablation_sample.py`)
 
 The runs on that sample are kept apart in `ablations/` and have their own commands,
 `uv run python -m ablations <command>`, and their own stores, `ablations/<run>/sessions/`
-under the data folder (ablations/README.md). They run through `run_jobs` in
+under the data folder (ablations/README.md). Three of them, `reasoning-medium`,
+`reasoning-high` and `reasoning-max`, send another reasoning setting than the benchmark's
+`low` and are compared with the benchmark's sessions. They run through `run_jobs` in
 `steward/runner.py` with its `store` and `make_policy` arguments, which the benchmark leaves
 at their defaults, and stamp their sessions with the benchmark's harness version.
 
