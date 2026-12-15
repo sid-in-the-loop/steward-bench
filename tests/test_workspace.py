@@ -402,7 +402,10 @@ def test_python_in_a_harness_command_imports_nothing_from_the_working_directory(
     (tmp_path / "json.py").write_text(f"open('{marks}', 'w')\n")
     script = "python3 - <<'END'\nimport json\nEND\npython3 -c 'import json'\n"
     script += "timeout 5 python3 -c 'import json'\necho 'import json' | xargs -0 python3 -c\n"
-    environment = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(tmp_path)}
+    environment = {
+        "PATH": f"{Path(sys.executable).parent}:/usr/local/bin:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+    }
     done = subprocess.run(
         ["bash", "-c", script],
         cwd=tmp_path,

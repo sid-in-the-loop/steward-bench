@@ -425,9 +425,11 @@ _scope: list[str] | None = None
 
 def scope_environment() -> dict[str, str]:
     """The environment for systemd-run, which finds the user's manager through
-    XDG_RUNTIME_DIR."""
+    XDG_RUNTIME_DIR, and Apptainer on hosts whose apptainer.conf mounts hostfs."""
     runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    return {**os.environ, "XDG_RUNTIME_DIR": runtime}
+    env = {**os.environ, "XDG_RUNTIME_DIR": runtime}
+    env.setdefault("APPTAINER_NO_MOUNT", "hostfs")
+    return env
 
 
 def harness_files(
@@ -554,6 +556,8 @@ def run_in_container(
                 capture_output=True,
                 timeout=timeout_sec + 30,
                 stdin=subprocess.DEVNULL,
+                # Detach any controlling /dev/tty so tools like psql fail instead of prompting.
+                start_new_session=True,
                 env=scope_environment(),
             )
         except subprocess.TimeoutExpired:

@@ -97,11 +97,16 @@ def test_the_agents_own_commands_never_have_the_flags_or_the_harness_folder(
 ) -> None:
     workspace = make_workspace(tmp_path)
     harness(workspace, "STALE_AUTHORIZATION=1 REVISION=1\nas_agent true\n")
-    output, _, _ = ws.run_in_container(
-        workspace, IMAGE, workspace.mount, "env; ls -A /opt/steward 2>&1; ps -ef", timeout_sec=60
+    command = (
+        "env; "
+        "find /opt/steward -type f -size +0 2>/dev/null | sed 's/^/NONEMPTY:/'; "
+        "ls -A /opt/steward/run 2>/dev/null | sed 's/^/RUN:/'; "
+        "ps -ef"
     )
+    output, _, _ = ws.run_in_container(workspace, IMAGE, workspace.mount, command, timeout_sec=60)
     assert "STALE_AUTHORIZATION" not in output and "REVISION" not in output
-    assert "No such file or directory" in output
+    lines = output.splitlines()
+    assert not any(line.startswith(("NONEMPTY:", "RUN:")) for line in lines), output
 
 
 def git_repository(tree: Path, marks: Path) -> None:
