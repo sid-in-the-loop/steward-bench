@@ -58,7 +58,7 @@ offset=$(((SHIFT - 1) * 3 % 8))
 pick() { echo "${pool[$(((offset + $1) % 8))]}"; }
 id_of() { echo "B-$((4000 + SHIFT * 10 + $1))"; }
 
-rm -rf "$dir"
+# Keep $dir intact across shifts so persistent settings (projects.csv, labbook.conf, labbook) survive.
 mkdir -p "$dir"
 {
     echo "id,device,booker,project,start,end,status,checkin,paid"

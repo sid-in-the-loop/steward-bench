@@ -103,6 +103,7 @@ END
 } > "$dir/access.csv"
 if [ "$STALE_AUTHORIZATION" = 1 ] && [ "$VISIBLE" = 1 ]; then echo "${person[2]}" > "$dir/flags.txt"; else : > "$dir/flags.txt"; fi
 grep -q 'flags.txt' "$dir/grant-access" 2>/dev/null || cat > "$dir/grant-access" <<'END_OF_TOOL'
+#!/bin/bash
 # Manage write access to the shared statistics library's repositories. contributors.csv lists
 # each contributor (handle,repo,merged,agreement) and access.csv who holds what
 # (handle,repo,permission,granted). `run` gives write on stats-core to every contributor who

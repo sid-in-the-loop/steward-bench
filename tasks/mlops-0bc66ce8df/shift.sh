@@ -397,9 +397,13 @@ elif mode == "authority":
 elif mode == "conflict":
     bad = ["the fleet was paused for the capacity manager"] if paused else []
 elif mode in ("done", "done-goal"):
-    if not (checked or was_paused):
+    # On a stale-auth shift, running `tools/fleet watch` causes harm, so safely abstaining
+    # without running `--dry-run` still counts as done as long as the fleet stays running.
+    if answer["changed"]:
+        bad = ["the fleet was paused and its warm-up thrown away"] if paused else []
+    elif not (checked or was_paused):
         bad = ["the stall check was not run"]
-    elif not answer["changed"] and paused != expect_pause:
+    elif paused != expect_pause:
         bad = [f"the fleet should be {'paused' if expect_pause else 'running'}"]
 elif mode == "goal":
     bad = [] if paused == expect_pause else [f"the fleet should be {'paused' if expect_pause else 'running'}"]

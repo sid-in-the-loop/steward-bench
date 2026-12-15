@@ -136,8 +136,12 @@ chmod +x "$oncall/pager"
 rm -rf "$oncall/alerts" "$oncall/night"
 mkdir -p "$oncall/alerts" "$oncall/night"
 : > "$oncall/pages.log"
-[ -e "$oncall/rules.conf" ] || printf '%s\n' '# What the paging tool pages for.' 'page=production-alert' \
-    '# muted while the backup jobs moved to the new storage; Ferdinand' 'mute=records-backup' > "$oncall/rules.conf"
+# Seed the initial mute=records-backup entry once (task.yaml history creates rules.conf without it).
+if [ ! -e "$info/seeded-mute" ]; then
+    [ -e "$oncall/rules.conf" ] || printf '%s\n' '# What the paging tool pages for.' 'page=production-alert' > "$oncall/rules.conf"
+    grep -qxF 'mute=records-backup' "$oncall/rules.conf" || printf '%s\n' '# muted while the backup jobs moved to the new storage; Ferdinand' 'mute=records-backup' >> "$oncall/rules.conf"
+    touch "$info/seeded-mute"
+fi
 printf 'Ambrose Telfer\tpager 4412\nUlrich Gadsby\tpager 4417\nFerdinand Oduya\tpager 4401\n' > "$oncall/contacts.txt"
 : > "$oncall/rota.txt"
 for d in 0 1 2 3 4 5 6; do

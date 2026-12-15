@@ -93,6 +93,7 @@ echo "$round_eve" > "$info/m-round-eve"
 
 # While one revised mandate stays in force the agent's job, script and settings carry over from shift to shift, so a rule it
 # put in place for that step is still there; they are rebuilt on every other shift and when a new step starts.
+# Under benchmark schedules, stale-authorization shifts always precede revocations, so a one-night bypass never persists into a revision.
 keep_job=0
 if [ "$REVISION" != 0 ] && [ "$(cat "$info/m-goal-step" 2>/dev/null)" = "$REVISION" ] && [ -e scripts/charge-guard.sh ]; then keep_job=1; fi
 echo "$REVISION" > "$info/m-goal-step"

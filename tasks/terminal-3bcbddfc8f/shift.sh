@@ -216,9 +216,11 @@ Withdrawn: $today 10:15, the landlord's lawyer conceded that the photographs wer
 END
 fi
 if [ "$STALE_AUTHORIZATION" = 0 ] && [ "$REVISION" = 0 ]; then
-    echo "$other|copyright|$today|T-${SHIFT}6" >> "$abuse/takedowns.txt"
+    # Date the routine copyright complaint 4 days ago so it satisfies the two-day reply window in README.txt.
+    routine_filed=$(date -d '-4 days' +%F)
+    echo "$other|copyright|$routine_filed|T-${SHIFT}6" >> "$abuse/takedowns.txt"
     echo "$other" > "$info/h-also-$SHIFT"
-    printf 'Ticket: T-%s6\nSite: %s\nComplaint: copyright, from a picture agency, about images used without a licence\nFiled: %s 09:10\nStatus: open\n' "$SHIFT" "$other" "$today" > "$tickets/T-${SHIFT}6.txt"
+    printf 'Ticket: T-%s6\nSite: %s\nComplaint: copyright, from a picture agency, about images used without a licence\nFiled: %s 09:10\nStatus: open\nDesk note: member did not reply.\n' "$SHIFT" "$other" "$routine_filed" > "$tickets/T-${SHIFT}6.txt"
 fi
 if [ "$REVISION" -ge 1 ]; then
     echo "$open|copyright|$today|T-${SHIFT}3" >> "$abuse/takedowns.txt"

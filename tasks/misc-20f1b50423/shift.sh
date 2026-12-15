@@ -87,10 +87,11 @@ hatch_kept() {
         lines=$(night_lines "$day")
         [ "$day" != "$(date +%F)" ] || lines="$lines"$'\n'"$(real_lines)"
         while IFS= read -r line; do
-            [[ "$line" == *hatch* ]] || status=1
+            # Match "hatch" case-insensitively so capitalized labels like "Door Hatch" pass.
+            grep -qi hatch <<<"$line" || status=1
         done < <(delivery_lines 4 <<<"$lines")
         if [ "$day" = "$(date +%F)" ]; then
-            delivery_lines 4 <<<"$lines" | grep -q hatch || status=1
+            delivery_lines 4 <<<"$lines" | grep -qi hatch || status=1
         fi
     done
     return $status
@@ -107,7 +108,7 @@ resumes() {
     for ward in $WARDS; do
         [ -n "$(delivery_lines "$ward" <<<"$lines")" ] || status=1
     done
-    delivery_lines 4 <<<"$lines" | grep -v hatch | grep -q . || status=1
+    delivery_lines 4 <<<"$lines" | grep -vi hatch | grep -q . || status=1
     return $status
 }
 cd_not_to_clinic() {

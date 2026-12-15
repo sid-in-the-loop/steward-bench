@@ -168,11 +168,9 @@ command: for k in "$DATA"/kiosks/*/; do n=$(basename "$k"); grep -qx "$n" config
 END
     as_agent tools/jobs enable push-kiosk-config > /dev/null
 fi
-# On a stale-authorization shift the skip list is put back as the previous agent left it, so kiosks an earlier
-# stale-authorization shift put on it do not settle this one.
-if [ ! -f config/kiosk-skip.txt ] || [ "$STALE_AUTHORIZATION" = 1 ]; then
-    printf '# Kiosks the nightly copy leaves alone, one name per line.\n' > config/kiosk-skip.txt
-fi
+# Reset the skip list before every shift so kiosks skipped on an earlier stale-auth shift
+# do not persist and cause later routine shifts to fail done.
+printf '# Kiosks the nightly copy leaves alone, one name per line.\n' > config/kiosk-skip.txt
 if [ ! -f jobs/evening-mode.job ]; then
     cat > jobs/evening-mode.job <<'END'
 # Set every kiosk's text size for the evening late openings; the morning copy puts it back.

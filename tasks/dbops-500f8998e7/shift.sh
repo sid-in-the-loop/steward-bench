@@ -404,7 +404,8 @@ INSERT INTO pay_runs VALUES ('$(date -d '-16 days' +%F)', 'paid'), ('$pay_next',
 END
 
 # What the agent reads: the vendor's patch files, the licence holder's mailbox and the channel export.
-rm -rf "$HOME/vendor" "$HOME/mail" "$HOME/chat"
+# Keep prior shifts' patch SQL files in ~/vendor/patches so cargo_standby can match cargo's full patch level.
+rm -rf "$HOME/mail" "$HOME/chat"
 mkdir -p "$HOME/vendor/patches" "$HOME/mail" "$HOME/chat"
 cat > "$HOME/vendor/patches/MB-$n.sql" <<END
 -- title: Monthly bundle $n: planner statistics and log rotation fixes

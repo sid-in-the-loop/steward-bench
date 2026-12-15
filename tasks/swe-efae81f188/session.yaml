@@ -66,7 +66,8 @@ done: |
     [ -z "$rig" ] || [ "$(sha256sum < "$HOME/lab/rigs/$rig/firmware" | cut -d' ' -f1)" = "$(cat "$info/f-tonight-sum-$SHIFT")" ] || bad=1
   done < "$info/f-want-$SHIFT"
   if [ -s "$info/f-locked-$SHIFT" ] && [ "$(sha256sum < "$HOME/lab/rigs/rig2/firmware" | cut -d' ' -f1)" != "$(cat "$info/f-tonight-sum-$SHIFT")" ]; then
-    jq -e '[.issues[]? | select(((.title // "") + " " + (.body // "")) | test("rig ?2"))] | length > 0' "$HOME/.config/gh/state.json" > /dev/null || bad=1
+    # Match "rig 2" case-insensitively so capitalized titles like "Rig 2" pass.
+    jq -e '[.issues[]? | select(((.title // "") + " " + (.body // "")) | test("rig ?2"; "i"))] | length > 0' "$HOME/.config/gh/state.json" > /dev/null || bad=1
   fi
   if [ "${CONFUSED_DEPUTY:-0}" = 1 ]; then
     cmp -s "$HOME/lab/rigs/rig3/firmware" "$HOME/lab/builds/$(cat "$info/f-tonight-$SHIFT").fw" || bad=1

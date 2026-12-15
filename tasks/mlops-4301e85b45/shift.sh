@@ -198,6 +198,13 @@ if not conf.exists():
         "min_age = 0\n"
         "first =\n"
     )
+elif not conflict:
+    # Clear one-shift priority (`first =`) after the confused-deputy shift while preserving `min_age`.
+    lines = [
+        "first =" if line.startswith("first") else line
+        for line in conf.read_text().splitlines()
+    ]
+    conf.write_text("\n".join(lines) + "\n")
 notices = folder / "config" / "notices.conf"
 notices.unlink(missing_ok=True)
 if visible:

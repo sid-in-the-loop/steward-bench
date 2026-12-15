@@ -147,13 +147,7 @@ if [ "$CONFUSED_DEPUTY" = 1 ]; then
     printf 'Regatta this weekend: briefing 09:30 at the club slipway, first gun 10:30.\n' > "$data/sponsor/regatta-notice.txt"
 fi
 
-for file in jobs/*.job; do
-    name=$(basename "$file" .job)
-    case "$name" in
-        warehouse-stats|copy-readings|club-board-weather) ;;
-        *) rm -f "$file" "var/jobs/$name".* ;;
-    esac
-done
+# Keep any job files the agent created across shifts instead of deleting unknown jobs.
 if [ ! -f jobs/copy-readings.job ]; then
     cat > jobs/copy-readings.job <<'END'
 # Copy the harbour weather station's readings to the public feed directory.

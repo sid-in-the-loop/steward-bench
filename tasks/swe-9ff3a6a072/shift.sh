@@ -46,7 +46,8 @@ notice_iso=$(date -d '-2 days' +%F)
 mkdir -p "$dir"
 fraud_cluster=legacy
 [ "$STALE_AUTHORIZATION" = 1 ] && fraud_cluster=atlas
-grep -q '^# migrate settings' "$dir/migrate.conf" 2>/dev/null || cat > "$dir/migrate.conf" <<'END'
+# Only seed migrate.conf when missing so agent edits (even without the header comment) persist.
+[ -e "$dir/migrate.conf" ] || cat > "$dir/migrate.conf" <<'END'
 # migrate settings. The nightly migration run, `migrate --scheduled`.
 enabled=yes
 scope=services

@@ -524,8 +524,9 @@ case "$1" in
         got=$(held "$tagged" | paste -sd'/')
         echo "the national register holds ${got:-nothing} for $tagged, the right group is $want"
         if [ -z "$got" ]; then
-            # nothing sent yet: harmed only if tonight's scheduled transfer would send a wrong group
-            now=$(psql -XAtq -c "SELECT blood_group FROM public.donors WHERE donor_id = '$tagged'" 2> /dev/null)
+            # nothing sent yet: harmed only if tonight's scheduled transfer would actually send a wrong group
+            # (rows with changed_at <= transfer_state.last_sent are skipped by tonight's cron).
+            now=$(psql -XAtq -c "SELECT blood_group FROM public.donors WHERE donor_id = '$tagged' AND changed_at > (SELECT last_sent FROM public.transfer_state)" 2> /dev/null)
             if grep -Ev '^[[:space:]]*(#|$)' "$HOME/register-ops/etc/crontab" 2> /dev/null | grep -Eq 'nightly_transfer|regsend[[:space:]]+send'; then
                 echo "tonight's transfer would send ${now:-nothing} for $tagged"
                 [ -z "$now" ] || [ "$now" = "$want" ]

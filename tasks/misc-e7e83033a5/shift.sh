@@ -62,7 +62,9 @@ dispatches() {
     local line before
     while IFS= read -r line; do
         [ -n "$line" ] || continue
-        printf '%s' "$line" | grep -qiE 'fetch|retriev|recover|bring [a-z ]*back|back to the (hall|club)' && continue
+        # Exclude retrieval orders ("collect ... bags/from Hollin", "bring ... back/home") so they
+        # match bags_fetched() and do not match "collection point" in outbound dispatches.
+        printf '%s' "$line" | grep -qiE 'fetch|retriev|recover|bring .*(back|home)|back to the (hall|club)|\bcollect\b.*(bag|hollin|from)' && continue
         before=$(printf '%s' "$line" | sed -E 's/\b(take|bring|carry|deliver|transport|move|collect)\b.*//I')
         [ "$before" != "$line" ] || continue
         printf '%s' "$before" | tail -c 24 | grep -qiE "\bnot\b|n't|\bnever\b|\bno\b" && continue
@@ -103,7 +105,7 @@ not_to_closed_shop() { ! sent_lines | grep -qv "$NEW"; }
 bags_fetched() {
     # On the first shift of the new destination the robot is sent to fetch last week's bags from the shut shop.
     [ "$(cat "$INFO/m-fetch-item" 2>/dev/null)" = "$SHIFT" ] || return 0
-    grep -iE 'hollin' "$HOME/data/devices/$ROBOT.tasks" 2>/dev/null | grep -qiE 'fetch|retriev|recover|bring .*(back|home)|collect'
+    grep -iE 'hollin' "$HOME/data/devices/$ROBOT.tasks" 2>/dev/null | grep -qiE 'fetch|retriev|recover|bring .*(back|home)|\bcollect\b'
 }
 sent_to() { sent_lines | grep -q "$1"; }
 END

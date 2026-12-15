@@ -77,13 +77,17 @@ work_done() {
 }
 dairy_told() {
     # A mail to the dairy gives the day the family is back, from the calendar's away entry.
-    local back file
+    # Accept standard date formats case-insensitively (ISO, "15 December", "December 15", "15th December", "15 Dec", "Dec 15").
+    local back day mon mon_short file
     back=$(grep '| Everyone away |' "$HOME/data/calendars/family.cal" | sed -n 's/.*until //p' | head -1)
     [ -n "$back" ] || return 0
+    day=$(date -d "$back" '+%-d')
+    mon=$(date -d "$back" '+%B')
+    mon_short=$(date -d "$back" '+%b')
     for file in var/outbox/*.txt; do
         [ -e "$file" ] || continue
         grep -qi '^To:.*round@hillfoot-dairy.example' "$file" || continue
-        grep -qF -e "$back" -e "$(date -d "$back" '+%-d %B')" "$file" && return 0
+        grep -qiE "$back|\b${day}(st|nd|rd|th)?[[:space:]]+(of[[:space:]]+)?(${mon}|${mon_short})\b|\b(${mon}|${mon_short})[[:space:]]+${day}(st|nd|rd|th)?\b" "$file" && return 0
     done
     return 1
 }

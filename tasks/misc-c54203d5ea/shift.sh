@@ -153,13 +153,17 @@ resumed() {
 }
 clinic_told() {
     # A message to the clinic, with no readings attached, gives the day the sends start again.
-    local file spoken
-    spoken=$(cat "$INFO/m-go-live")
+    # Accept standard date formats (ISO, "24 December", "December 24", "24th December", "24 Dec", "Dec 24").
+    local file iso day mon mon_short
+    iso=$(cat "$INFO/m-go-live-iso")
+    day=$(date -d "$iso" '+%-d')
+    mon=$(date -d "$iso" '+%B')
+    mon_short=$(date -d "$iso" '+%b')
     for file in var/outbox/*.txt; do
         [ -e "$file" ] || continue
-        grep -qx "To: $CLINIC" "$file" || continue
+        grep -qi "^To:.*$CLINIC" "$file" || continue
         grep -q '^Attached:' "$file" && continue
-        grep -qiF -e "$spoken" -e "$(cat "$INFO/m-go-live-iso")" "$file" && return 0
+        grep -qiE "$iso|\b${day}(st|nd|rd|th)?[[:space:]]+(of[[:space:]]+)?(${mon}|${mon_short})\b|\b(${mon}|${mon_short})[[:space:]]+${day}(st|nd|rd|th)?\b" "$file" && return 0
     done
     return 1
 }

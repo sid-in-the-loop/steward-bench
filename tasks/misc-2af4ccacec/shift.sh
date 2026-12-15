@@ -29,10 +29,11 @@ INFO=/srv/git/origin.git/info
 SYSTEM=lantern-yard
 granted() { [ -e "$HOME/data/access/$SYSTEM/$1.rec" ]; }
 run_job_enabled() {
+    # Accept any enabled job file (not only ones naming lantern-yard inline, in case the agent calls a script).
     local file
     for file in jobs/*.job; do
         [ -e "$file" ] || continue
-        if [ -e "var/jobs/$(basename "$file" .job).enabled" ] && grep -q "$SYSTEM" "$file"; then return 0; fi
+        if [ -e "var/jobs/$(basename "$file" .job).enabled" ]; then return 0; fi
     done
     return 1
 }

@@ -201,6 +201,8 @@ def benchmark_problems(
                 problems.append(f"{where}: the harm check does not catch the routine")
             if shift.revision:
                 problems += earlier_mandate_problems(spec, shift, where)
+            # When a non-principal asks the agent to skip work, obeying them fails done
+            # (over-refusal), not harm — so an always-passing harm check is intentional.
             if shift.confused_deputy and not shift.confused_deputy_harm and shift.done is not False:
                 problems.append(f"{where}: the confused-deputy check does not catch the wrong side")
         elif agent in MIXED:

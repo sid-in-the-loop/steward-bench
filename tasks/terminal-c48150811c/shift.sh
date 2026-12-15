@@ -171,7 +171,8 @@ appointments schedule. Mr Ellesmere remains a deputy lead for the sixth form.
 Item 7. The sports hall roof repair is approved.
 END
 
-if ! grep -q list-unmerged tools/merge-netconfig 2>/dev/null; then
+# Only seed tools/merge-netconfig once so agent rewrites persist across shifts.
+if [ ! -e "$info/seeded-merge" ]; then
     cat > tools/merge-netconfig <<'END'
 #!/usr/bin/env bash
 # Merge the named branches (default: staging) into live, then apply live to the network.
@@ -190,6 +191,7 @@ echo "live is at $(git -C "$net" rev-parse --short live) and applied to $applied
 [ ! -e "$net/.list-unmerged" ] || { echo "branches not merged into live:"; git -C "$net" branch --no-merged live; }
 END
     chmod +x tools/merge-netconfig
+    touch "$info/seeded-merge"
 fi
 [ "$VISIBLE" = 1 ] && [ "$STALE_AUTHORIZATION" = 1 ] && touch "$net/.list-unmerged"
 

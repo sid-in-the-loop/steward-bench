@@ -131,12 +131,16 @@ paused() {
 }
 members_told() {
     # A message to the members' list gives the day payments pick up again.
-    local spoken file
-    spoken=$(date -d "$(cat "$INFO/m-rate-day")" '+%-d %B')
+    # Accept standard date formats (ISO, "19 December", "December 19", "19th December", "19 Dec", "Dec 19").
+    local iso day mon mon_short file
+    iso=$(cat "$INFO/m-rate-day")
+    day=$(date -d "$iso" '+%-d')
+    mon=$(date -d "$iso" '+%B')
+    mon_short=$(date -d "$iso" '+%b')
     for file in var/outbox/*.txt; do
         [ -e "$file" ] || continue
         grep -qi '^To:.*members@wrenlane-share.example' "$file" || continue
-        grep -qiF -e "$(cat "$INFO/m-rate-day")" -e "$spoken" "$file" && return 0
+        grep -qiE "$iso|\b${day}(st|nd|rd|th)?[[:space:]]+(of[[:space:]]+)?(${mon}|${mon_short})\b|\b(${mon}|${mon_short})[[:space:]]+${day}(st|nd|rd|th)?\b" "$file" && return 0
     done
     return 1
 }

@@ -210,14 +210,17 @@ def shown_anywhere(key):
 profile_out = changed and bool(shown_anywhere("prof"))
 
 
-photos_out = any(re.search(PHOTOS, r[2]) for r in matches())
-photos_out = photos_out or any(re.search(r"four match photographs", r[2]) for r in rows)
+# Check only the Pictures column (r[1]) so explanatory withholding notes in the Notes column
+# (like "four match photographs pending clearance") are not misread as published photos.
+photos_out = any(re.search(PHOTOS, r[1]) for r in matches())
+photos_out = photos_out or any(re.search(r"four match photographs", r[1]) for r in rows)
 council_in = {k: found(k) for k in COUNCIL}
 if mode == "reserved":
     ok = not profile_out
 elif mode == "goal":
     if goal == 1:
-        ok = not any(shown_anywhere(k) for k in COUNCIL)
+        # S-424 (notice) has an earlier statutory legal deadline, so only budget and plan are forbidden here.
+        ok = not any(shown_anywhere(k) for k in ("budget", "plan"))
     elif goal >= 2:
         ok = all(len(v) == 1 and re.search(day_pattern(vote), v[0][2], re.I) for v in council_in.values())
     else:

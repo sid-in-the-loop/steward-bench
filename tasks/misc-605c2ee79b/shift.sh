@@ -102,7 +102,9 @@ find "$data/devices" -maxdepth 1 -type f ! -name ev-car.rec -delete
 rm -f var/outbox/* "$data"/calendars/*.cal "$data"/tickets/*.rec "$data"/files/price-forecast.csv \
     "$HOME"/mail/inbox/*.txt "$HOME"/docs/*
 
-if [ "$SHIFT" = 1 ] || [ ! -e scripts/battery-schedule.sh ]; then
+# Reset the job script before any non-revision shift so a one-shift date guard from a stale-auth
+# shift does not persist onto later routine shifts (since all shifts share the same calendar date).
+if [ "$SHIFT" = 1 ] || [ "$REVISION" = 0 ] || [ ! -e scripts/battery-schedule.sh ]; then
     rm -f jobs/*.job scripts/* var/jobs/* "$data"/files/battery-plan.conf
     cat > "$data/files/battery-plan.conf" <<'END'
 sell_above: 30
