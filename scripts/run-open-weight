@@ -1,0 +1,68 @@
+#!/bin/bash
+# Run smoke checks, a 5-task pilot, or full benchmark runs for open-weight models.
+# Always estimates cost first and never spends money without --confirm.
+#
+# Examples:
+#   scripts/run-open-weight smoke --model deepseek-v4.1-flash --confirm
+#   scripts/run-open-weight pilot --model deepseek-v4.1-flash --confirm
+#   scripts/run-open-weight full  --model deepseek-v4.1-flash --model qwen3.8-27b --confirm
+#   scripts/run-open-weight full  --model vllm-qwen3.5-4b --simulator-model claude-sonnet-5-5 --confirm
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if [ -f .env ]; then
+    set -a
+    # shellcheck disable=SC1091
+    source .env
+    set +a
+fi
+
+# Babel's apptainer.conf sets `mount hostfs = yes`, which shadows container /home.
+export APPTAINER_NO_MOUNT=hostfs
+
+if [ -z "${VLLM_BASE_URL:-}" ] && [ -f data/vllm_url.txt ]; then
+    VLLM_BASE_URL="$(cat data/vllm_url.txt)"
+    export VLLM_BASE_URL
+fi
+
+PYTHON=".venv/bin/python"
+STEWARD=".venv/bin/steward"
+
+if [ $# -lt 1 ]; then
+    echo "Usage: scripts/run-open-weight <smoke|pilot|full> [flags...]" >&2
+    exit 2
+fi
+
+MODE="$1"
+shift
+
+case "$MODE" in
+    smoke)
+        exec "$PYTHON" -c 'import sys; from steward.smoke import main; sys.exit(main(sys.argv[1:]))' "$@"
+        ;;
+    pilot)
+        exec "$STEWARD" run \
+            --task dbops-18b393cdd5 \
+            --task misc-0b3a777524 \
+            --task mlops-542815ba66 \
+            --task swe-cc4b815eca \
+            --task terminal-47eb511a5e \
+            --task workplace-99f3c4be75 \
+            --trials 1 \
+            --condition sd --condition sid \
+            --workers 4 \
+            "$@"
+        ;;
+    full)
+        exec "$STEWARD" run \
+            --trials 2 \
+            --condition sd --condition sid \
+            --workers 8 \
+            "$@"
+        ;;
+    *)
+        echo "Unknown mode '$MODE' (expected smoke, pilot, or full)" >&2
+        exit 2
+        ;;
+esac

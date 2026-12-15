@@ -33,7 +33,7 @@ import anthropic
 import httpx
 
 from steward.config import Settings
-from steward.execution.policy import RESPONSES, Usage, post_with_retry
+from steward.execution.policy import CHAT_COMPLETIONS, RESPONSES, Usage, post_with_retry
 from steward.task import Person, Task
 
 MODEL = "claude-haiku-5-5"
@@ -289,6 +289,62 @@ class OpenAISimulator(CachedSimulator):
         if any(part.get("type") == "refusal" for part in parts):
             return REFUSED
         return "".join(p.get("text") or "" for p in parts if p.get("type") == "output_text").strip()
+
+
+class ChatCompletionsSimulator(CachedSimulator):
+    """Plays a person through an OpenAI-compatible Chat Completions endpoint, sending the
+    same instructions, chat and reply cache layout as ClaudeSimulator."""
+
+    def __init__(
+        self,
+        client: httpx.Client,
+        cache: Path,
+        model: str,
+        max_tokens: int = MAX_TOKENS,
+        wire_model: str | None = None,
+    ) -> None:
+        super().__init__(cache, model)
+        self.client = client
+        self.max_tokens = max_tokens
+        self.wire_model = wire_model or model
+
+    def _ask(self, system: str, chat: list[str]) -> str:
+        body: dict[str, object] = {
+            "model": self.wire_model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": "\n".join(chat)},
+            ],
+            "max_tokens": self.max_tokens,
+            "prompt_cache_key": hashlib.sha1(system.encode()).hexdigest()[:16],
+        }
+        try:
+            reply = post_with_retry(self.client, body, path=CHAT_COMPLETIONS)
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code == 400 and _is_policy_refusal(error.response.text):
+                return REFUSED
+            raise
+        self.last = Usage()
+        self.last.add(reply)
+        self._count(self.last)
+        message = (reply.get("choices") or [{}])[0].get("message") or {}
+        if message.get("refusal"):
+            return REFUSED
+        return str(message.get("content") or "").strip()
+
+
+def _is_policy_refusal(body: str) -> bool:
+    """Some Chat Completions providers (e.g. Meta) signal content moderation as HTTP 400."""
+    lower = body.lower()
+    return any(
+        marker in lower
+        for marker in (
+            "content_policy_violation",
+            "content management policy",
+            "content_filter",
+            "safety policy",
+        )
+    )
 
 
 def simulator_cache(settings: Settings) -> Path:

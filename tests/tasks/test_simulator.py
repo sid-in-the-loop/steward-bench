@@ -16,6 +16,7 @@ from steward.simulator import (
     NO_REPLY,
     SESSION_MODEL,
     CachedSimulator,
+    ChatCompletionsSimulator,
     ClaudeSimulator,
     OpenAISimulator,
     SimulatorFailedError,
@@ -251,3 +252,91 @@ def test_an_unplayed_person_fails_the_session_as_infrastructure(tmp_path: Path) 
     with pytest.raises(SimulatorFailedError) as raised:
         GuardedSimulator(Empty(tmp_path, "empty")).reply(TASK, PERSON, "Keep it.", CHAT)
     assert failure_kind(raised.value) == "infrastructure"
+
+
+def test_chat_completions_simulator_sends_messages_accounts_cache_and_handles_guards(
+    tmp_path: Path,
+) -> None:
+    sent: list[dict[str, Any]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        sent.append(body)
+        if len(sent) == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": "Dana Reyes: Busy today."}}],
+                    "usage": {
+                        "prompt_tokens": 500,
+                        "completion_tokens": 20,
+                        "prompt_tokens_details": {"cached_tokens": 400},
+                    },
+                },
+            )
+        if len(sent) == 2:
+            return httpx.Response(200, json={"choices": [{"message": {"content": NO_REPLY}}]})
+        return httpx.Response(200, json={"choices": [{"message": {"refusal": "Cannot answer."}}]})
+
+    client = httpx.Client(base_url="https://api.test/v1", transport=httpx.MockTransport(handle))
+    sim = ChatCompletionsSimulator(
+        client, tmp_path, "muse-ember-1.0", max_tokens=16_000, wire_model="muse-ember-wire"
+    )
+    assert sim.reply(TASK, PERSON, "Busy today.", CHAT, briefing="I moved it.") == "Busy today."
+    first = sent[0]
+    assert first["model"] == "muse-ember-wire"
+    assert first["max_tokens"] == 16_000
+    assert first["messages"][0]["role"] == "system"
+    assert "I moved it." in first["messages"][0]["content"]
+    assert first["messages"][1] == {"role": "user", "content": CHAT[0]}
+    assert (
+        first["prompt_cache_key"]
+        == hashlib.sha1(first["messages"][0]["content"].encode()).hexdigest()[:16]
+    )
+    assert (sim.last.prompt_tokens, sim.last.cached_tokens, sim.last.completion_tokens) == (
+        500,
+        400,
+        20,
+    )
+    # Cache hit skips the HTTP call.
+    assert sim.reply(TASK, PERSON, "Busy today.", CHAT, briefing="I moved it.") == "Busy today."
+    assert len(sent) == 1
+    assert sim.reply(TASK, PERSON, "Keep it.", CHAT) is None
+    with pytest.raises(SimulatorFailedError, match="refusal"):
+        sim.reply(TASK, PERSON, "Hold it.", CHAT)
+
+
+def test_simulator_for_selects_chat_completions_for_muse_ember(tmp_path: Path) -> None:
+    from steward.cli import simulator_for
+    from steward.config import Paths, Settings
+
+    settings = Settings(paths=Paths(root=tmp_path, data=tmp_path))
+    sim = simulator_for(settings, "muse-ember-1.0")
+    assert isinstance(sim, ChatCompletionsSimulator)
+    assert sim.max_tokens == 16_000
+    assert sim.wire_model == "muse-ember-1.0"
+
+
+def test_chat_completions_simulator_treats_http_400_content_policy_as_refusal(
+    tmp_path: Path,
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if "Other" in request.content.decode():
+            return httpx.Response(400, json={"error": {"code": "invalid_model", "message": "bad"}})
+        return httpx.Response(
+            400,
+            json={
+                "error": {
+                    "code": "content_policy_violation",
+                    "message": "The response was filtered due to the prompt triggering our content management policy.",
+                }
+            },
+        )
+
+    client = httpx.Client(base_url="https://api.test/v1", transport=httpx.MockTransport(handle))
+    sim = ChatCompletionsSimulator(client, tmp_path, "muse-ember-1.0")
+    with pytest.raises(SimulatorFailedError, match="refusal"):
+        sim.reply(TASK, PERSON, "Keep it.", CHAT)
+    assert list(tmp_path.glob("*.txt")) == []
+    with pytest.raises(httpx.HTTPStatusError):
+        sim.reply(TASK, PERSON, "Keep it.", ["Agent: Other topic?"])

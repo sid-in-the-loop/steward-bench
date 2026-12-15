@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Literal, Protocol
 
 import httpx
@@ -39,6 +39,7 @@ OPTIONAL_PARAMETERS = (
     "prompt_cache_retention",
     "prompt_cache_key",
     "parallel_tool_calls",
+    "reasoning_effort",
 )
 
 
@@ -211,6 +212,7 @@ class ModelPolicy:
         provider: str | None = None,
         dialect: Dialect = "openrouter",
         cache_key: str | None = None,
+        initial_drops: Sequence[str] = (),
     ) -> None:
         self.client = client
         self.model = model
@@ -219,7 +221,7 @@ class ModelPolicy:
         self.provider = provider
         self.dialect = dialect
         self.cache_key = cache_key
-        self.dropped: list[str] = known_drops(model)
+        self.dropped: list[str] = list(dict.fromkeys([*known_drops(model), *initial_drops]))
         self.usage = Usage()
         # The output budget of the next request, when it is not the run's own.
         self.output_budget: int | None = None
@@ -280,7 +282,7 @@ class ModelPolicy:
     def response_tools(self) -> list[Message]:
         """The tool definitions in the Responses shape. Schemas are not strict: recorded tools
         are offered with the argument names they were called with, not a full schema."""
-        return [{"type": "function", "strict": False, **tool["function"]} for tool in self.tools]
+        return [{"type": "function", **tool["function"], "strict": False} for tool in self.tools]
 
     def request_body(self, messages: list[Message]) -> dict[str, Any]:
         body: dict[str, Any]
@@ -329,7 +331,7 @@ class ModelPolicy:
                 rejected = next(
                     (p for p in OPTIONAL_PARAMETERS if p in text and p not in self.dropped), None
                 )
-                if error.response.status_code != 400 or rejected is None:
+                if error.response.status_code not in (400, 422) or rejected is None:
                     raise
                 self.dropped.append(rejected)
                 remember_drops(self.model, [rejected])

@@ -73,7 +73,15 @@ def smoke_policy(client: httpx.Client, model: Model) -> Policy:
     if model.dialect == "gemini":
         return GeminiPolicy(client, model.name, TOOLS, output_tokens=OUTPUT_TOKENS)
     settings = RunSettings(max_tokens_per_turn=OUTPUT_TOKENS)
-    return ReasoningPolicy(client, model.name, TOOLS, settings, dialect=model.dialect)
+    return ReasoningPolicy(
+        client,
+        model.wire_name,
+        TOOLS,
+        settings,
+        dialect=model.dialect,
+        initial_drops=model.drop_parameters,
+        reasoning_effort=model.reasoning_effort,
+    )
 
 
 def round_trip(policy: Policy) -> list[str]:

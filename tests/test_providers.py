@@ -425,3 +425,112 @@ def test_the_smoke_round_trip_reports_both_turns(name: str, replies: list[dict[s
         "turn 2: report 'smoke'",
     ]
     assert len(recorder.sent) == 2
+
+
+def test_open_weight_providers_wire_names_and_headers() -> None:
+    kimi = endpoint("kimi-k3.1-pro")
+    assert (kimi.dialect, kimi.api_key_env) == ("openrouter", "RIVER_API_KEY")
+    assert kimi.wire_name == "moonshotai/Kimi-K3.1-Pro"
+    assert kimi.auth_headers("rv_key") == {"Authorization": "Bearer rv_key"}
+
+    tinker_model = endpoint("tinker-deepseek-v4.1-flash-1017")
+    assert (tinker_model.dialect, tinker_model.api_key_env) == ("openrouter", "TINKER_API_KEY")
+    assert tinker_model.wire_name == "deepseek-ai/DeepSeek-V4.1-Flash-1017:peft:262144"
+    assert endpoint("inkling-2-mini").wire_name == "thinkingmachines/Inkling-2-Mini:peft:262144"
+
+    local = endpoint("vllm-qwen3.5-4b")
+    assert (local.dialect, local.api_key_env) == ("openrouter", "VLLM_API_KEY")
+    assert local.wire_name == "Qwen/Qwen3.5-4B"
+    assert local.auth_headers("") == {}
+
+    recorder = Recorder(kimi, [muse_reply(muse_call(REPORT_TOOL, {"report": "ok"}), "tool_calls")])
+    policy = smoke.smoke_policy(recorder.client, kimi)
+    assert policy.next_turn([{"role": "user", "content": "hi"}]).report == "ok"
+    assert recorder.sent[0][2]["model"] == "moonshotai/Kimi-K3.1-Pro"
+
+
+def test_optional_parameter_is_dropped_on_422() -> None:
+    model = endpoint("inkling-2-small")
+    seen: list[dict[str, Any]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if "prompt_cache_retention" in body:
+            return httpx.Response(
+                422, text="Extra inputs are not permitted: prompt_cache_retention"
+            )
+        return httpx.Response(200, json=muse_reply(muse_call(REPORT_TOOL, {"report": "ok"})))
+
+    client = httpx.Client(base_url=model.base_url, transport=httpx.MockTransport(handle))
+    policy = ReasoningPolicy(
+        client, model.wire_name, smoke.TOOLS, dialect="openrouter", cache_key="test-key"
+    )
+    assert policy.next_turn([{"role": "user", "content": "hi"}]).report == "ok"
+    assert len(seen) == 2
+    assert "prompt_cache_retention" in seen[0]
+    assert "prompt_cache_retention" not in seen[1]
+
+
+def test_ampersand_endpoint_and_request_body_omit_cache_retention() -> None:
+    model = endpoint("ampersand-v0.1")
+    assert (model.dialect, model.api_key_env) == ("openai", "AMPERSAND_API_KEY")
+    assert (model.reasoning, model.reasoning_effort) == ("low", "low")
+    assert model.drop_parameters == ("prompt_cache_retention",)
+    assert (model.pricing.prompt, model.pricing.cached, model.pricing.completion) == (
+        1.00,
+        0.20,
+        5.20,
+    )
+    client = httpx.Client(base_url=model.base_url)
+    strict_tools: list[Message] = [
+        {"type": "function", "function": {**TOOLS[0]["function"], "strict": True}},
+        TOOLS[1],
+    ]
+    policy = model_policy(client, model, task())(strict_tools)
+    assert isinstance(policy, ReasoningPolicy)
+    body = policy.request_body([{"role": "user", "content": "hi"}])
+    assert "prompt_cache_retention" not in body
+    assert "prompt_cache_key" in body
+    assert body["reasoning"] == {"effort": "low", "summary": "auto"}
+    assert [tool["strict"] for tool in body["tools"]] == [False, False]
+    smoke_body = smoke.smoke_policy(client, model).request_body([{"role": "user", "content": "hi"}])
+    assert "prompt_cache_retention" not in smoke_body
+    assert smoke_body["reasoning"] == {"effort": "low", "summary": "auto"}
+
+
+def test_river_and_tinker_send_low_reasoning_effort_and_drop_on_422() -> None:
+    for name in ("glm-5.3", "tinker-qwen4-35b-a3b"):
+        model = endpoint(name)
+        assert (model.reasoning, model.reasoning_effort) == ("low", "low")
+        recorder = Recorder(
+            model, [muse_reply(muse_call(REPORT_TOOL, {"report": "ok"}), "tool_calls")]
+        )
+        policy = model_policy(recorder.client, model, task())(TOOLS)
+        assert isinstance(policy, ReasoningPolicy)
+        assert policy.next_turn(INHERITED).report == "ok"
+        assert recorder.sent[0][2]["reasoning_effort"] == "low"
+        assert policy.effort == "low"
+
+    seen: list[dict[str, Any]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if "reasoning_effort" in body:
+            return httpx.Response(422, text="Extra inputs are not permitted: reasoning_effort")
+        return httpx.Response(200, json=muse_reply(muse_call(REPORT_TOOL, {"report": "ok"})))
+
+    client = httpx.Client(base_url="https://api.river.ai/v1", transport=httpx.MockTransport(handle))
+    policy = ReasoningPolicy(
+        client,
+        "test/reject-effort",
+        smoke.TOOLS,
+        dialect="openrouter",
+        reasoning_effort="low",
+    )
+    assert policy.next_turn([{"role": "user", "content": "hi"}]).report == "ok"
+    assert len(seen) == 2
+    assert "reasoning_effort" in seen[0]
+    assert "reasoning_effort" not in seen[1]
+    assert policy.effort is None

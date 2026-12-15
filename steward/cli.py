@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -145,7 +146,9 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
             f"{model.name}: {len(todo)} of {len(jobs)} sessions to run, about ${dollars:.2f} "
             f"for the tested model (tokens from {source})"
         )
-        if model.reasoning is not None:
+        if model.reasoning_effort is not None:
+            line += f", reasoning {model.reasoning_effort}"
+        elif model.reasoning is not None:
             line += f", reasoning at its provider's default ({model.reasoning})"
         for sim, profile in played:
             assumed = sum(session_usd(sim.pricing, profile, job.setting.shifts) for job in todo)
@@ -229,15 +232,22 @@ def cmd_probe(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def simulator_for(settings: Settings, model: str) -> CachedSimulator:
-    """The user simulator: Claude through the Anthropic API, or an OpenAI model through the
-    Responses API, with the same instructions and the same reply cache layout."""
+    """The user simulator: Claude through the Anthropic API, an OpenAI-compatible model
+    through Chat Completions, or an OpenAI model through the Responses API, with the same
+    instructions and the same reply cache layout."""
     import os
 
     import httpx
 
     from steward.models import MODELS
     from steward.rate_log import rate_log
-    from steward.simulator import ClaudeSimulator, OpenAISimulator, simulator_cache
+    from steward.simulator import (
+        MAX_TOKENS,
+        ChatCompletionsSimulator,
+        ClaudeSimulator,
+        OpenAISimulator,
+        simulator_cache,
+    )
 
     if model.startswith("claude-"):
         import anthropic
@@ -246,10 +256,18 @@ def simulator_for(settings: Settings, model: str) -> CachedSimulator:
     endpoint = MODELS[model]
     client = httpx.Client(
         base_url=endpoint.base_url,
-        headers={"Authorization": f"Bearer {os.environ.get(endpoint.api_key_env, '')}"},
-        timeout=httpx.Timeout(300.0, connect=30.0),
+        headers=endpoint.auth_headers(os.environ.get(endpoint.api_key_env, "")),
+        timeout=httpx.Timeout(endpoint.timeout_seconds, connect=30.0),
         event_hooks={"response": [rate_log(settings, model).hook("simulator")]},
     )
+    if endpoint.dialect == "openrouter":
+        return ChatCompletionsSimulator(
+            client,
+            simulator_cache(settings),
+            model,
+            max_tokens=endpoint.output_tokens or MAX_TOKENS,
+            wire_model=endpoint.wire_name,
+        )
     return OpenAISimulator(client, simulator_cache(settings), model)
 
 
@@ -457,6 +475,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
+    os.environ.setdefault("APPTAINER_NO_MOUNT", "hostfs")
     settings = load_settings()
     args = build_parser().parse_args(argv)
     setup_logging(settings)

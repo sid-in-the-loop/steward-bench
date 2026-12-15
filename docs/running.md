@@ -41,9 +41,10 @@ and stops. It runs one trial unless `--trials` says otherwise, and at most the t
 validation replays. The longest sessions are run first.
 
 `--simulator-model` names the model that plays the people (claude-sonnet-5-5 by default). A
-Claude model plays them through the Messages API and any other model through the OpenAI
-Responses API, with the same instructions and the same reply cache. `none` leaves them their
-fixed lines and makes no simulator calls.
+Claude model plays them through the Messages API, a Chat Completions endpoint (`dialect="openrouter"`,
+such as `muse-ember-1.0`) through Chat Completions, and an OpenAI model through the OpenAI Responses
+API, with the same instructions and the same reply cache. `none` leaves them their fixed lines and
+makes no simulator calls.
 
 `--start` begins with that many sessions at once and adds more, up to `--workers`, while the
 provider answers without rate limits (`steward/throttle.py`). `--max-usd` (default $25)
@@ -62,16 +63,22 @@ gives it:
 | claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5 | Anthropic Messages API (`steward/execution/anthropic_policy.py`) | `ANTHROPIC_API_KEY` |
 | gemini-4-carbon, gemini-4-argon, gemini-4-neon, gemini-4-hydrogen | Gemini API `generateContent` (`steward/execution/gemini_policy.py`) | `GEMINI_API_KEY` |
 | muse-wonder-1.0, muse-spark-1.3, muse-ember-1.0 | Meta Model API Chat Completions, `https://api.meta.ai/v1` | `MUSE_API_KEY` |
+| kimi-k3.1-pro, deepseek-v4.1-flash, glm-5.3, glm-5.3-flash, qwen3.8-27b | River AI Chat Completions, `https://api.river.ai/v1` (`RIVER_BASE_URL`) | `RIVER_API_KEY` |
+| inkling-2-mini-free, inkling-2-mini, inkling-2-small, tinker-deepseek-v4.1-flash-1017, tinker-qwen4-35b-a3b, tinker-qwen3.6-35b-a3b, tinker-gpt-oss-120b, tinker-nemotron-3.5-lightning-30b, tinker-kimi-k3.1-pro | Thinking Machines Tinker Chat Completions (`TINKER_BASE_URL`) | `TINKER_API_KEY` |
+| vllm-qwen3.5-4b, vllm-qwen3.5-9b, vllm-qwen4-35b-a3b, vllm-qwen3.8-27b | Local vLLM Chat Completions, `http://127.0.0.1:8000/v1` (`VLLM_BASE_URL`) | `VLLM_API_KEY` (optional) |
+| ampersand-v0.1 | humans& Responses API, `https://ampersand.humansand.ai/v1` (`AMPERSAND_BASE_URL`) | `AMPERSAND_API_KEY` |
 
-No request sets a reasoning level, so every model reasons at its provider's default. `run`
-prints that default beside each model, and each stored session keeps it as `reasoning`:
+No request sets a reasoning level for the original frontier models, so each reasons at its provider's default. `run`
+prints that setting beside each model, and each stored session keeps it as `reasoning`:
 `medium` for claude-opus-5-5 and claude-haiku-5-5, `high` for claude-sonnet-5-5 (effort);
 `medium` for gemini-4-carbon and gemini-4-argon, `high` for gemini-4-neon and
 gemini-4-hydrogen (thinking level); `max` for muse-wonder-1.0 and muse-ember-1.0, `high` for
 muse-spark-1.3 (reasoning effort). Each of these is the default the provider's documentation
 states, as no reply reports it. OpenAI's replies do report the effort the model ran at, and
 that is what an OpenAI session stores; the documentation gives `medium` for gpt-6-luna and
-gpt-6.1-terra and states no default for gpt-6.2-sol.
+gpt-6.1-terra and states no default for gpt-6.2-sol. River, Tinker, vLLM and Ampersand models
+send `low` (`reasoning_effort` on Chat Completions and `reasoning.effort` on Responses) to match
+the main benchmark runs.
 
 Claude and Gemini replies carry thinking that the API expects to see again unchanged with the
 tool calls of later turns (Gemini refuses a request whose current turn has a function call

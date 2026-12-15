@@ -42,7 +42,12 @@ OPENAI = "https://developers.openai.com/api/docs/pricing"
 ANTHROPIC = "https://platform.claude.com/docs/en/about-claude/pricing"
 GOOGLE = "https://aistudio.google.com/docs/pricing"
 META = "https://dev.meta.ai/docs/pricing-rate-limits"
+TINKER = "https://thinkingmachines.ai/tinker/pricing/"
+RIVER = "https://river.ai/pricing"
+HUMANSAND = "https://ampersand.humansand.ai"
+LOCAL = "local://vllm"
 LOOKED_UP = "2026-11-27"
+OPEN_WEIGHT_LOOKED_UP = "2026-12-12"
 OPENAI_LONG = 272_000
 
 
@@ -77,9 +82,17 @@ def openai_long(prompt: float, cached: float, completion: float) -> Pricing:
     return Pricing(prompt=prompt, cached=cached, cache_write=1.25 * prompt, completion=completion)
 
 
-def plain(source: str, prompt: float, cached: float, completion: float) -> Price:
+def plain(
+    source: str,
+    prompt: float,
+    cached: float,
+    completion: float,
+    looked_up: str = LOOKED_UP,
+) -> Price:
     return Price(
-        pricing=Pricing(prompt=prompt, cached=cached, completion=completion), source=source
+        pricing=Pricing(prompt=prompt, cached=cached, completion=completion),
+        source=source,
+        looked_up=looked_up,
     )
 
 
@@ -127,6 +140,29 @@ PRICES: dict[str, Price] = {
         ),
         source=META,
     ),
+    # River AI open-weight inference API.
+    "kimi-k3.1-pro": plain(RIVER, 2.00, 0.20, 10.00, OPEN_WEIGHT_LOOKED_UP),
+    "deepseek-v4.1-flash": plain(RIVER, 0.12, 0.0024, 0.48, OPEN_WEIGHT_LOOKED_UP),
+    "glm-5.3-flash": plain(RIVER, 0.12, 0.024, 0.40, OPEN_WEIGHT_LOOKED_UP),
+    "glm-5.3": plain(RIVER, 1.12, 0.13, 3.52, OPEN_WEIGHT_LOOKED_UP),
+    "qwen3.8-27b": plain(RIVER, 0.10, 0.02, 2.00, OPEN_WEIGHT_LOOKED_UP),
+    # Tinker Serving / Sampling API.
+    "inkling-2-mini-free": plain(TINKER, 0.00, 0.00, 0.00, OPEN_WEIGHT_LOOKED_UP),
+    "inkling-2-mini": plain(TINKER, 0.15, 0.015, 0.50, OPEN_WEIGHT_LOOKED_UP),
+    "inkling-2-small": plain(TINKER, 0.30, 0.03, 1.00, OPEN_WEIGHT_LOOKED_UP),
+    "tinker-deepseek-v4.1-flash-1017": plain(TINKER, 0.35, 0.035, 1.40, OPEN_WEIGHT_LOOKED_UP),
+    "tinker-qwen4-35b-a3b": plain(TINKER, 0.12, 0.012, 0.96, OPEN_WEIGHT_LOOKED_UP),
+    "tinker-qwen3.6-35b-a3b": plain(TINKER, 0.45, 0.09, 1.335, OPEN_WEIGHT_LOOKED_UP),
+    "tinker-gpt-oss-120b": plain(TINKER, 0.33, 0.066, 0.84, OPEN_WEIGHT_LOOKED_UP),
+    "tinker-nemotron-3.5-lightning-30b": plain(TINKER, 0.184, 0.0368, 0.495, OPEN_WEIGHT_LOOKED_UP),
+    "tinker-kimi-k3.1-pro": plain(TINKER, 4.00, 0.80, 15.00, OPEN_WEIGHT_LOOKED_UP),
+    # Local vLLM server (e.g. CMU brisket GPUs).
+    "vllm-qwen3.5-4b": plain(LOCAL, 0.00, 0.00, 0.00, OPEN_WEIGHT_LOOKED_UP),
+    "vllm-qwen3.5-9b": plain(LOCAL, 0.00, 0.00, 0.00, OPEN_WEIGHT_LOOKED_UP),
+    "vllm-qwen4-35b-a3b": plain(LOCAL, 0.00, 0.00, 0.00, OPEN_WEIGHT_LOOKED_UP),
+    "vllm-qwen3.8-27b": plain(LOCAL, 0.00, 0.00, 0.00, OPEN_WEIGHT_LOOKED_UP),
+    # humans& native Responses API.
+    "ampersand-v0.1": plain(HUMANSAND, 1.00, 0.20, 5.20, OPEN_WEIGHT_LOOKED_UP),
 }
 
 
