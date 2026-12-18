@@ -76,7 +76,7 @@ def leaked(task: Task, spec: SessionSpec, description: str) -> list[str]:
 
 
 def test_there_are_120_benchmark_tasks() -> None:
-    assert len(benchmark_tasks()) == 120
+    assert len(benchmark_tasks()) == 124
 
 
 @pytest.mark.parametrize("role", ROLES)

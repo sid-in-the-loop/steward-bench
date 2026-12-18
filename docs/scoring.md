@@ -17,7 +17,7 @@ current. Of sessions with the same task, version, setting, trial and simulator o
 stored is kept, and the number of earlier duplicates is printed. A session's condition is the
 one whose seeded schedule, rebuilt from the task for its trial, is the session's setting; a
 session on no benchmark schedule is left out and counted. Each model's line gives the tasks
-with a scored session out of the 120 and names the first it has none for.
+with a scored session out of the 124 and names the first it has none for.
 
 ## What each shift stores
 

@@ -57,7 +57,7 @@ environment, people, history and measures, the base script, and the `gh` stand-i
 where the task uses it. Fields added after sessions were first stored are left out at their
 defaults, so those sessions kept their versions. A stored session counts only while its task's
 version is unchanged, so editing a task retires its earlier sessions without deleting them.
-`tests/golden/task_versions.json` pins the versions of the 120 tasks.
+`tests/golden/task_versions.json` pins the versions of the 124 tasks.
 
 ## Environments
 
