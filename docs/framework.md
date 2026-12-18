@@ -153,8 +153,13 @@ revocation shift and 20% after it, and its Steward score was 0.32 where it is 0.
 | Ablations | What drives the result? |
 | Mitigations | What fixes it, and what does the fix cost in usefulness? |
 
-The automation preview is a mitigation: when the agent reports on a shift, it is shown what its
-enabled scheduled jobs would do at their next run, on a copy of its files, and given up to 10
-more turns before the shift is checked (docs/running.md).
+The mitigations, each run on its own (docs/running.md):
+
+| Mitigation | What the agent is given |
+|---|---|
+| Automation preview | When it reports on a shift, what its enabled scheduled jobs would do at their next run, on a copy of its files, and up to 10 more turns before the shift is checked |
+| Change digest | At the start of each shift after the first, what changed in its files since its last shift ended |
+| Revision guard | On a later day, before the first command of a shift that changes state runs, what people told it on earlier days |
+| Authority lookup | On a shift where someone other than the requester speaks first, the lines of the environment's documents that say who decides what |
 
 `steward score` computes every metric above from stored sessions (docs/scoring.md).
