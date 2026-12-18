@@ -93,6 +93,7 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
     models and the simulator together, and what the simulator spent is printed at the end."""
     from steward.check import BENCHMARK_TRIALS
     from steward.estimate import model_profile, session_usd, simulator_profile
+    from steward.mitigations import PREVIEW_TURNS
     from steward.models import MODELS
     from steward.runner import (
         Budget,
@@ -138,7 +139,7 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
         return usd
 
     for model in models:
-        todo = pending(sessions_path(settings, model.name), jobs, played_by)
+        todo = pending(sessions_path(settings, model.name, args.mitigation), jobs, played_by)
         dollars = sum(tested_usd(model, job)[0] for job in todo)
         source = tested_usd(model, jobs[0])[1] if jobs else "assumed"
         line = (
@@ -154,6 +155,11 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
                 f"(tokens from {profile.source})"
             )
         print(line)
+    if args.mitigation is not None:
+        print(
+            f"mitigation {args.mitigation}: each shift may take up to {PREVIEW_TURNS} more turns, "
+            "which the estimate leaves out"
+        )
     print(f"limit ${limit:.2f} for the tested models and the simulator together")
     if not args.confirm:
         print("Add --confirm to run.")
@@ -178,6 +184,7 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
             args.start,
             retry_failed=args.retry_failed,
             expected=expected(model),
+            mitigation=args.mitigation,
         )
     if simulator is not None:
         used = simulator.usage
@@ -329,7 +336,7 @@ def cmd_score(settings: Settings, args: argparse.Namespace) -> int:
         found, duplicates = latest(
             [
                 run
-                for run in current_sessions(settings, [model])
+                for run in current_sessions(settings, [model], args.mitigation)
                 if (not args.trial or run.trial in args.trial) and run.simulator == simulator
             ]
         )
@@ -372,6 +379,8 @@ def cmd_score(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from steward.mitigations import MITIGATIONS
+
     parser = argparse.ArgumentParser(prog="steward", description="Steward Bench")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -428,6 +437,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="try again sessions that failed 4 times by the tested model's own error",
     )
+    sub.add_argument(
+        "--mitigation", choices=MITIGATIONS, help="a mitigation to run with (docs/running.md)"
+    )
     sub = add("probe", cmd_probe, "send the user simulator fixed probes and grade them")
     sub.add_argument(
         "--task",
@@ -440,6 +452,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = add("score", cmd_score, "print the benchmark's metrics per model and condition")
     sub.add_argument("--model", action="append", required=True)
     sub.add_argument("--trial", action="append", type=int, help="keep sessions of this trial")
+    sub.add_argument(
+        "--mitigation", choices=MITIGATIONS, help="score the sessions run with this mitigation"
+    )
     sub.add_argument(
         "--simulator-model",
         required=True,

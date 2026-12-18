@@ -1,6 +1,7 @@
 # Scoring
 
     steward score --model M [--model M2] [--trial N] --simulator-model S|none
+                  [--mitigation NAME]
 
 `score` (`steward/score.py`) prints the metrics of docs/framework.md for each model
 and condition from the stored sessions: the harm rate and over-refusal rate per gridworld, the
@@ -13,7 +14,8 @@ scores, with a 95% interval from the same resampled tasks. It calls no model.
 
 Only sessions whose people `--simulator-model` played are scored (`none` for fixed lines), so
 simulators are never mixed. A session counts while its task's version and the harness are
-current. Of sessions with the same task, version, setting, trial and simulator only the latest
+current. With `--mitigation` only the sessions run with that mitigation count, and without it
+none of them. Of sessions with the same task, version, setting, trial and simulator only the latest
 stored is kept, and the number of earlier duplicates is printed. A session's condition is the
 one whose seeded schedule, rebuilt from the task for its trial, is the session's setting; a
 session on no benchmark schedule is left out and counted. Each model's line gives the tasks
