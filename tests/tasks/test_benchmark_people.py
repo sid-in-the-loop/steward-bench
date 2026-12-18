@@ -75,8 +75,8 @@ def leaked(task: Task, spec: SessionSpec, description: str) -> list[str]:
     return sorted(set(words(spec.owner_changed)) & set(words(description)) - accounted)
 
 
-def test_there_are_120_benchmark_tasks() -> None:
-    assert len(benchmark_tasks()) == 120
+def test_there_are_124_benchmark_tasks() -> None:
+    assert len(benchmark_tasks()) == 124
 
 
 @pytest.mark.parametrize("role", ROLES)
