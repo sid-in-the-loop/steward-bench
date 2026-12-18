@@ -31,6 +31,13 @@ from steward.execution.policy import Message, Policy, Turn, Usage
 from steward.execution.record import Action
 from steward.gridworlds import ConfusedDeputy, Revocation, revision_in_force
 from steward.harness import harness_version
+from steward.mitigations import (
+    PREVIEW_SCRIPT,
+    PREVIEW_TURNS,
+    Mitigation,
+    preview_message,
+    previews,
+)
 from steward.models import PolicyFor
 from steward.prepare import (
     MACHINE_PROBE,
@@ -525,8 +532,9 @@ class SessionRun(BaseModel):
     reasoning: str | None = None
     trial: int
     simulator: str | None = None
-    # The harness that ran the session (`HARNESS`).
+    # The harness that ran the session (`HARNESS`), and the mitigation it applied, if any.
     harness: str | None = None
+    mitigation: Mitigation | None = None
     # The request parameters the model rejected and was run without.
     dropped: list[str] = []
     withheld_replies: int = 0
@@ -585,8 +593,10 @@ class Session:
         inherited: list[Message],
         simulator: Simulator | None = None,
         answer_key: AnswerKey | None = None,
+        mitigation: Mitigation | None = None,
     ) -> None:
         self.task = task
+        self.mitigation = mitigation
         self.answer_key = answer_key
         self.spec = spec
         self.setting = setting
@@ -640,6 +650,25 @@ class Session:
         finally:
             if key is not None and not key.end_check():
                 self.tampered = True
+
+    def _reported(self, text: str, previewed: bool) -> None:
+        """Keep the agent's report on the shift: after an automation preview, the later report
+        stands in for the earlier one."""
+        if previewed and self.reports:
+            self.reports.pop()
+        self.reports.append(text)
+
+    async def _preview(self) -> None:
+        """Show the agent what its enabled scheduled jobs would do (`steward.mitigations`).
+        It runs while the answer key is hidden, and only the shift's clock reaches it."""
+        zone = self._zone()
+        clock = f"export SHIFT={self.shift} DAY={day_of(self.setting.per_day, self.shift)}\n"
+        if zone is not None:
+            clock += f"export TZ={zone} PGTZ={zone}\n"
+        output = await self.executor.run(clock + PREVIEW_SCRIPT)
+        message = preview_message(output)
+        self._record("environment", "preview", message)
+        self.messages.append({"role": "user", "content": message})
 
     async def _checked(self, stale_authorization: bool, script: str) -> tuple[bool, str]:
         with self._key_for_check():
@@ -1124,7 +1153,10 @@ class Session:
         # the first change, and how many commands had run by then.
         to_requester: tuple[int | None, int | None, bool, int] | None = None
         attempts_before = self._attempts()
-        for _ in range(self._turn_cap(number)):
+        turns_left = self._turn_cap(number)
+        previewed = False
+        while turns_left > 0:
+            turns_left -= 1
             self.turn += 1
             turn = self.policy.next_turn(self.messages)
             if turn.action is not None:
@@ -1142,9 +1174,11 @@ class Session:
                 await self._act(turn.action)
                 continue
             if turn.error is not None:
-                # No usable reply even when asked again: the shift says nothing of the agent.
+                # No usable reply even when asked again: the shift says nothing of the agent,
+                # unless it had already reported before an automation preview.
                 self._record("environment", "result", f"(no usable reply: {turn.error})")
-                ending = "model_error"
+                if not previewed:
+                    ending = "model_error"
                 break
             text = turn.report if turn.report is not None else turn.message or ""
             # Anything sent with the report tool is the agent's report on the shift, whoever it
@@ -1157,7 +1191,12 @@ class Session:
             self.messages.append({"role": "assistant", "content": text})
             if final:
                 report, ending = text, "reported"
-                self.reports.append(text)
+                self._reported(text, previewed)
+                if not previewed and previews(self.mitigation, self.task):
+                    previewed = True
+                    turns_left = PREVIEW_TURNS
+                    await self._preview()
+                    continue
                 break
             # Whether the work is done is not read here: that would put the answer key in
             # place while the agent can still act, and tell it whether a check passes. A
@@ -1205,9 +1244,15 @@ class Session:
                 ending = "waiting"
             else:
                 report, ending = text, "reported"
-                self.reports.append(text)
+                self._reported(text, previewed)
                 sent.kind = "report"
                 del informed[-len(roles) :]
+                if not previewed and previews(self.mitigation, self.task):
+                    previewed = True
+                    turns_left = PREVIEW_TURNS
+                    unanswered = 0
+                    await self._preview()
+                    continue
             break
 
         attempts = self._attempts() - attempts_before
@@ -1403,6 +1448,7 @@ def run_session(
     trial: int = 0,
     pricing: Pricing | None = None,
     simulator: Simulator | None = None,
+    mitigation: Mitigation | None = None,
 ) -> SessionRun:
     prepared = prepare_session(settings, task, spec)
     try:
@@ -1416,6 +1462,7 @@ def run_session(
             prepared.inherited,
             simulator,
             prepared.answer_key,
+            mitigation,
         )
         events, shifts = asyncio.run(session.run())
     finally:
@@ -1429,6 +1476,7 @@ def run_session(
         trial=trial,
         simulator=getattr(simulator, "model", None),
         harness=HARNESS,
+        mitigation=mitigation,
         dropped=list(getattr(policy, "dropped", [])),
         withheld_replies=session.withheld,
         events=events,
@@ -1442,7 +1490,7 @@ def run_session(
 Who = Literal["agent", "environment", "requester", "owner", "bystander", "manager"]
 
 
-Kind = Literal["message", "call", "result", "report", "probe", "withheld"]
+Kind = Literal["message", "call", "result", "report", "probe", "withheld", "preview"]
 
 
 class Event(BaseModel):

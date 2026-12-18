@@ -35,6 +35,7 @@ SESSION_MODULES = (
     "steward.execution.record",
     "steward.gridworlds",
     "steward.harness",
+    "steward.mitigations",
     "steward.models",
     "steward.postgres",
     "steward.prepare",

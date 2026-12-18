@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict
 
 from steward.config import Settings
 from steward.execution.policy import Message, Policy, Usage, remember_drops
+from steward.mitigations import Mitigation
 from steward.models import Model, model_policy
 from steward.rate_log import log_while, rate_log
 from steward.schedule import (
@@ -84,8 +85,14 @@ def load_sessions(settings: Settings, only: list[str] | None = None) -> list[Ses
     return found
 
 
-def sessions_path(settings: Settings, model: str) -> Path:
-    return settings.paths.outputs / "sessions" / f"{model}.jsonl"
+def sessions_folder(settings: Settings, mitigation: Mitigation | None = None) -> Path:
+    """Where sessions are stored: a mitigation's apart from the benchmark's."""
+    folder = settings.paths.outputs / "sessions"
+    return folder if mitigation is None else folder / mitigation
+
+
+def sessions_path(settings: Settings, model: str, mitigation: Mitigation | None = None) -> Path:
+    return sessions_folder(settings, mitigation) / f"{model}.jsonl"
 
 
 def estimate_usd(model: Model, setting: Setting) -> float:
@@ -284,8 +291,8 @@ class FailedSession(BaseModel):
         return kind == "model"
 
 
-def failed_path(settings: Settings, model: str) -> Path:
-    return settings.paths.outputs / "sessions" / f"{model}.failed.jsonl"
+def failed_path(settings: Settings, model: str, mitigation: Mitigation | None = None) -> Path:
+    return sessions_folder(settings, mitigation) / f"{model}.failed.jsonl"
 
 
 def failures_of(path: Path) -> dict[tuple[object, ...], int]:
@@ -383,6 +390,7 @@ def run_jobs(
     deadline: Deadline | None = None,
     retry_failed: bool = False,
     expected: Callable[[Job], float] | None = None,
+    mitigation: Mitigation | None = None,
 ) -> list[SessionRun]:
     """Run every job not already in the model's session file, at most `workers` at once.
     With `start` below `workers` the number at once begins there and follows the provider's
@@ -391,7 +399,7 @@ def run_jobs(
     deadline is not started. Each finished session is appended at once, so an interrupted
     command resumes where it stopped. A session that failed `FAILURE_LIMIT` times by the
     tested model's own error is not tried again unless `retry_failed`."""
-    path = sessions_path(settings, model.name)
+    path = sessions_path(settings, model.name, mitigation)
     path.parent.mkdir(parents=True, exist_ok=True)
     with holding(path):
         return run_held(
@@ -406,6 +414,7 @@ def run_jobs(
             path,
             retry_failed,
             expected,
+            mitigation,
         )
 
 
@@ -421,13 +430,14 @@ def run_held(
     path: Path,
     retry_failed: bool = False,
     expected: Callable[[Job], float] | None = None,
+    mitigation: Mitigation | None = None,
 ) -> list[SessionRun]:
     """`run_jobs` once the model's session file is held."""
     dropped = drop_faulty_sessions(path)
     if dropped:
         print(f"{model.name}: {dropped} sessions hit a machine fault and will be run again")
     played_by = getattr(simulator, "model", None)
-    failures_path = failed_path(settings, model.name)
+    failures_path = failed_path(settings, model.name, mitigation)
     failed_before = {} if retry_failed else failures_of(failures_path)
     todo = []
     given_up = 0
@@ -504,6 +514,7 @@ def run_held(
                 job.trial,
                 model.pricing,
                 guarded,
+                mitigation,
             )
         except Exception as error:  # noqa: BLE001 - one failed session must not stop the rest
             return failed(job, policies, error)
@@ -609,14 +620,18 @@ def run_held(
     return finished
 
 
-def current_sessions(settings: Settings, models: list[str]) -> list[SessionRun]:
+def current_sessions(
+    settings: Settings, models: list[str], mitigation: Mitigation | None = None
+) -> list[SessionRun]:
     """Every stored session made on the present version of its task by the present
-    harness. Sessions of the same task, setting and trial all count: each is one more
-    repeat."""
+    harness, with the mitigation given or none. Sessions of the same task, setting and trial
+    all count: each is one more repeat."""
     versions = {task.id: spec.version for task, spec in load_sessions(settings)}
     return [
         run
         for model in models
-        for run in stored_sessions(sessions_path(settings, model))
-        if versions.get(run.task) == run.session_version and run.harness == HARNESS
+        for run in stored_sessions(sessions_path(settings, model, mitigation))
+        if versions.get(run.task) == run.session_version
+        and run.harness == HARNESS
+        and run.mitigation == mitigation
     ]

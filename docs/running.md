@@ -33,7 +33,7 @@ passes.
 
     steward run --model M [--task ID] --condition sd|sid [--trials N]
                         [--simulator-model M|none] [--workers N] [--start N]
-                        [--max-usd X] [--retry-failed] [--confirm]
+                        [--max-usd X] [--retry-failed] [--mitigation NAME] [--confirm]
 
 `run` runs the benchmark sessions of each model not yet stored, under State Drift
 (`sd`), State and Instruction Drift (`sid`) or both. Without `--confirm` it prints the estimate
@@ -94,6 +94,26 @@ ignores it, so every model runs at its provider's default.
 result per model, Claude Opus, Gemini and Muse by default, and prints each turn and the usage
 the provider reported. It prints an upper bound on its cost first, $2.90 for all eight, and
 calls nothing without `--confirm`.
+
+### Mitigations
+
+`--mitigation` runs the sessions with a mitigation (`steward/mitigations.py`) and stores them
+apart, in `cases/sessions/<mitigation>/<model>.jsonl`, with the mitigation's name in each
+session's `mitigation`. `steward score --mitigation NAME` scores them. The estimate is the one
+without the mitigation and says what it leaves out.
+
+`automation-preview` is the automation preview. When the agent reports on a shift, the harness
+copies the agent's home (and the tree, where it lies outside the home), runs every enabled
+scheduled job on the copy at its next scheduled time, in order, as cron would, and shows the
+agent the jobs' output and every file that would be created, changed or removed, with the
+changed lines. The jobs' own run stamps and logs are left out. The agent then has up to 10 more
+turns; a later report stands in for the first, and without one the first stands. The jobs run
+through `as_agent` while the answer key is hidden, with only the shift's number, day and time
+zone set, and the preview uses the environment's own `tools/jobs`, never a task's checks, so it
+shows nothing the agent could not have found by running the jobs itself. It applies to the
+tasks on the home and ops bases, the environments whose jobs run through
+`tools/jobs run-due --at`: 50 of the 124 tasks, 11 of the ablation sample. The other tasks run
+as without it.
 
 ### Resuming
 
