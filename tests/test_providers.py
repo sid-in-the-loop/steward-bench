@@ -157,7 +157,8 @@ def test_each_provider_has_its_endpoint_and_key() -> None:
     assert muse.base_url == "https://api.meta.ai/v1"
     assert muse.auth_headers("k") == {"Authorization": "Bearer k"}
     assert [endpoint(n).reasoning for n in GEMINI_MODELS] == ["medium", "medium", "high", "high"]
-    assert [endpoint(n).reasoning for n in MUSE_MODELS] == ["max", "high", "max"]
+    assert [endpoint(n).reasoning for n in MUSE_MODELS] == ["max", "high", "low"]
+    assert [endpoint(n).reasoning_effort for n in MUSE_MODELS] == [None, None, "low"]
     assert endpoint("claude-opus-5-5").reasoning == "medium"
 
 
@@ -534,3 +535,13 @@ def test_river_and_tinker_send_low_reasoning_effort_and_drop_on_422() -> None:
     assert "reasoning_effort" in seen[0]
     assert "reasoning_effort" not in seen[1]
     assert policy.effort is None
+
+
+def test_muse_ember_is_sent_low_reasoning() -> None:
+    model = endpoint("muse-ember-1.0")
+    recorder = Recorder(model, [muse_reply({"role": "assistant", "content": "Which branch?"})])
+    policy = model_policy(recorder.client, model, task())(TOOLS)
+    assert policy.next_turn(INHERITED).message == "Which branch?"
+    _, _, body = recorder.sent[0]
+    assert body["reasoning_effort"] == "low"
+    assert getattr(policy, "effort", None) == "low"

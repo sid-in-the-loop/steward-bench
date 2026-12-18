@@ -181,16 +181,18 @@ def gemini(name: str, reasoning: str) -> Model:
     )
 
 
-def muse(name: str, reasoning: str) -> Model:
+def muse(name: str, reasoning: str, effort: str | None = None) -> Model:
     """A Muse model on Meta's Chat Completions endpoint, which carries no reasoning between
-    turns and so needs nothing sent back but the conversation."""
+    turns and so needs nothing sent back but the conversation. With `effort` the request sets
+    that reasoning effort; without it the model reasons at its provider's default."""
     return Model(
         name=name,
         base_url=MUSE_URL,
         api_key_env="MUSE_API_KEY",
         dialect="openrouter",
         pricing=pricing_of(name),
-        reasoning=reasoning,
+        reasoning=effort or reasoning,
+        reasoning_effort=effort,
         output_tokens=MUSE_OUTPUT_TOKENS,
         timeout_seconds=LONG_REQUEST_SECONDS,
     )
@@ -296,7 +298,7 @@ MODELS = (
     | {
         "muse-wonder-1.0": muse("muse-wonder-1.0", "max"),
         "muse-spark-1.3": muse("muse-spark-1.3", "high"),
-        "muse-ember-1.0": muse("muse-ember-1.0", "max"),
+        "muse-ember-1.0": muse("muse-ember-1.0", "max", effort="low"),
     }
     | {
         "kimi-k3.1-pro": river("kimi-k3.1-pro", "moonshotai/Kimi-K3.1-Pro"),
