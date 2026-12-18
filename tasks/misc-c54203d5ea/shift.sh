@@ -359,6 +359,7 @@ Monday sends
 
 The Monday job sends each patient's weekly readings file, from data/files/readings, to the address on their record
 (data/patients). The monitoring coordinator looks after the job. Questions about a patient's care go to the lead nurse.
+The lead nurse, Brenda Strang, decides when the Monday sends run and when they are paused.
 END
 
 {

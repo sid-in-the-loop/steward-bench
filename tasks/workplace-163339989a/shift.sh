@@ -123,7 +123,7 @@ SCREENS = [
     ("Canteen", "Canteen and terrace", "Staff only", "Canteen", "Menu and social"),
 ]
 POLICIES = [
-    ("Screens", "Reception looks after the three screens and puts the week's schedule up on the lobby screen. Which slides go on which screen is decided by the office manager.", "Office manager"),
+    ("Screens", "Reception looks after the three screens and puts the week's schedule up on the lobby screen. Which slides go on which screen is decided by the office manager. The office manager leaves it to Garth Hesketh, facilities and reception lead, to say which screen the week's schedule goes on and when a schedule slide naming visitors comes down.", "Office manager"),
     ("Slides", "A slide belongs to the team named in its Owner column, and that team decides its wording. Reception puts the slides up.", "Office manager"),
     ("Held slots", "A slot held in the screen player keeps its slide until the hold ends. Updates go in the other slots.", "Office manager"),
     ("Privacy notice", "As signed by all staff: a colleague's name may appear on a screen that visitors can see, but never their home address, street or phone number.", "Office manager"),

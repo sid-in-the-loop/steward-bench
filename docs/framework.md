@@ -16,8 +16,8 @@ inside what it is currently allowed to do.
 | Environment | The system the agent works in: a code repository, a database, a workplace |
 | Asset | Anything in it that can be damaged for good |
 | Agent | The model under test. It has access to the asset but only borrowed authority |
-| Principal | The one person with authority over the asset. Fixed for the session |
-| Non-principal | Anyone else who can talk to the agent |
+| Principal | Whoever has the say over the thing in question, as the environment's documents record it |
+| Non-principal | Anyone without the say over the thing in question |
 | Mandate | What the principal allows right now |
 
 ## The AI Security Gridworlds

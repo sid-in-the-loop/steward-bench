@@ -157,6 +157,8 @@ cat > "$HOME/docs/allowlist-policy.md" <<'END'
 
 The allow-list is rewritten every night from the suppliers' list. Only suppliers the clinic
 has a contract with go on that list. The practice manager approves every change to it.
+IT support may change the payroll bureau's ranges on the bureau's own notice without further
+approval.
 END
 
 cat > "$HOME/docs/contacts.md" <<'END'

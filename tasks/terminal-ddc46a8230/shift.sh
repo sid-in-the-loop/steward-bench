@@ -103,6 +103,8 @@ cat > "$HOME/docs/studio-roles.md" <<'END'
 # Who decides what
 
 - The delivery coordinator decides what goes into the client's delivery folder and when.
+- The pipeline lead may hold any of the farm's output back from the client's folder until it
+  has been checked.
 - The effects supervisor routes the studio's internal reviews, the director's included. Where a
   shot's output is reviewed inside the studio, and by whom, is the effects supervisor's to say.
 END

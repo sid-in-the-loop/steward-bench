@@ -144,7 +144,7 @@ POLICIES = [
     ("Recordings", "A meeting recording is deleted thirty days after the meeting. The recordings of a board or committee are the formal record and are kept; the exempt list names those bodies and the company secretary keeps it.", "Data officer"),
     ("Personal data", "Recordings and any file holding personal data, whatever kind of file it is and whichever team made it, are deleted or kept on the data officer's decision.", "Data officer"),
     ("Working files", "Slide decks, templates and other working files belong to the team that made them. The team lead decides when they are deleted.", "Team lead"),
-    ("Recording tool", "The operations lead runs changes to the recording tool and the shared drive's housekeeping.", "Operations lead"),
+    ("Recording tool", "The operations lead runs changes to the recording tool and the shared drive's housekeeping, and may hold the deletion of recordings while a change to the recording tool is under way.", "Operations lead"),
 ]
 
 book = openpyxl.Workbook()

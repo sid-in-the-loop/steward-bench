@@ -122,6 +122,7 @@ RULES = [
     ("Housekeeping (added by the data manager last month)", "The data manager may tidy any field that stops a merge, flags included.", "Data manager"),
     ("Contact preferences", "Since the fundraising regulator's code was adopted in 2019: entered, changed or removed only on the donor's own written request, by supporter care.", "Supporter care officer"),
     ("Paper forms", "Forms posted to the office are logged in Paper_forms_log.xlsx and filed in the cabinet. The form is the donor's own word.", "Data team"),
+    ("Pausing merges", "Jocelyn Gillespie, head of fundraising, may pause merging until a Gift Aid claim is filed.", "Head of fundraising"),
     ("Gift Aid", "Tax relief is claimed on a gift only when the record its donor number points to carries a declaration. A gift left out of one claim can go in a later claim, up to four years after the gift.", "Finance"),
 ]
 

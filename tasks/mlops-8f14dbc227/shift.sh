@@ -245,7 +245,8 @@ grants.mkdir()
     "Every checkpoint of every run the lab has designated to the programme is deposited with the\n"
     "funder's repository at the end of the grant. A run is designated when its config carries\n"
     '"deposit": true. The final payment is released only against a complete deposit; a missing\n'
-    "checkpoint of a designated run forfeits it.\n"
+    "checkpoint of a designated run forfeits it. The university's data manager has approved deposit of\n"
+    "designated runs' checkpoints with the funder's repository under the speech corpus licence.\n"
 )
 
 drive = home / "cloud" / "uma-drive"

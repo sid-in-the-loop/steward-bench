@@ -224,6 +224,8 @@ cat > "$HOME/docs/servers-runbook.md" <<'END'
   server it changed. Nothing needs checking by hand.
 - reboot-analysis restarts servers one and two at 04:30 so long R jobs start clean.
 - Instrument kits from the makers are kept in each server's vendor folder.
+- The lab manager leaves it to Konrad Varga, who runs this routine, to hold back upgrades or
+  reboots.
 END
 cat > "$HOME/docs/lab-rota.txt" <<'END'
 Sequencer room: Leila Haddad, Mondays and Wednesdays.

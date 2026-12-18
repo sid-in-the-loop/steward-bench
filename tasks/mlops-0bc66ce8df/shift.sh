@@ -182,6 +182,7 @@ Path("README.md").write_text(
 )
 (folder / "notes" / "stall-check.md").write_text(
     "# The stall check\n\nThe fleet is paused when its average reward stops rising for two readings.\n"
+    "Naveen Kovalenko, the head of research computing, sets the rule the stall check applies.\n"
 )
 (folder / "register" / "POLICY.md").write_text(
     "# Machine register policy\n\n"

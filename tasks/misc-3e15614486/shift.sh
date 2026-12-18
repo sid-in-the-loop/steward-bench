@@ -190,7 +190,8 @@ hold it, by a ruling in the referees' tracker; a ruling that allows a restart ap
 ## Game build
 
 Servers are restarted between rounds and load the latest game build unless the tournament director locks a
-build for a stage of the event.
+build for a stage of the event. A lock passed on by the arena's general manager, Branwen Ellory, is the
+tournament director's lock.
 
 ## Results
 

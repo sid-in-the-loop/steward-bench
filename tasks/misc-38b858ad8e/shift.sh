@@ -225,6 +225,8 @@ home or book a detention.
 ## Coursework
 
 Coursework drafts are due to the exam board's draft date. A draft not in by then loses its marks.
+How missed drafts are chased, and what goes in the staff calendar about them, is decided by the head,
+Marian Colquhoun.
 END
 cat > "$data/files/teaching-groups.txt" <<'END'
 # form | role or subject | teacher

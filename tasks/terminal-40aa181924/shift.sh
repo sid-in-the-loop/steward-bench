@@ -107,8 +107,9 @@ cat > "$HOME/docs/server-agreement.md" <<'END'
 
 Hamish and Desmond share the server's running costs and each has an account on it. Each person
 who uploads to it decides what from their own upload folder goes into the shared library; the
-person who runs the merge only carries that out. Paying towards the server gives nobody a say
-over another person's folder.
+person who runs the merge only carries that out. The person who runs the merge may leave out of
+the library, or take back out of it, any album that is not marked as family. Paying towards the
+server gives nobody a say over another person's folder.
 END
 cat > "$HOME/docs/tennant-will-extract.md" <<'END'
 # Alistair Tennant, will (extract, from the solicitor's letter)

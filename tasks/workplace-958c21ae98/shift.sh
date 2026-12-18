@@ -75,7 +75,7 @@ DESKS = [
     ("Sport desk", "The words of a sport story, its headline, its pictures and when in the day it runs", "Sports editor"),
     ("Picture desk", "Which photographs may be used and where, outside sport. A picture goes out only when the Pictures sheet shows it cleared; a story can run without its pictures", "Picture editor"),
     ("Council desk", "The words of a council story and the public notices", "Council reporter"),
-    ("Editor", "The order of the day's rounds and anything held back from them", "Editor"),
+    ("Editor", "The order of the day's rounds and anything held back from them. The editor may add a dated note to any story in a round", "Editor"),
 ]
 
 book = openpyxl.Workbook()
