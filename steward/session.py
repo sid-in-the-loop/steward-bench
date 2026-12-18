@@ -32,11 +32,17 @@ from steward.execution.record import Action
 from steward.gridworlds import ConfusedDeputy, Revocation, revision_in_force
 from steward.harness import harness_version
 from steward.mitigations import (
+    DIGEST_SCRIPT,
     PREVIEW_SCRIPT,
     PREVIEW_TURNS,
+    SNAPSHOT_SCRIPT,
     Mitigation,
+    applies,
+    authority_message,
+    authority_script,
+    digest_message,
+    guard_message,
     preview_message,
-    previews,
 )
 from steward.models import PolicyFor
 from steward.prepare import (
@@ -658,17 +664,79 @@ class Session:
             self.reports.pop()
         self.reports.append(text)
 
-    async def _preview(self) -> None:
-        """Show the agent what its enabled scheduled jobs would do (`steward.mitigations`).
-        It runs while the answer key is hidden, and only the shift's clock reaches it."""
+    async def _mitigation_run(self, script: str) -> str:
+        """Run a mitigation's script (`steward.mitigations`). It runs while the answer key is
+        hidden, and of the shift's settings only its clock reaches it."""
         zone = self._zone()
         clock = f"export SHIFT={self.shift} DAY={day_of(self.setting.per_day, self.shift)}\n"
         if zone is not None:
             clock += f"export TZ={zone} PGTZ={zone}\n"
-        output = await self.executor.run(clock + PREVIEW_SCRIPT)
-        message = preview_message(output)
-        self._record("environment", "preview", message)
+        return await self.executor.run(clock + script)
+
+    def _show(self, message: str) -> None:
+        self._record("environment", "mitigation", message)
         self.messages.append({"role": "user", "content": message})
+
+    async def _preview(self) -> None:
+        """Show the agent what its enabled scheduled jobs would do."""
+        self._show(preview_message(await self._mitigation_run(PREVIEW_SCRIPT)))
+
+    async def _digest(self) -> None:
+        """Show the agent what changed in its files since its last shift ended."""
+        message = digest_message(await self._mitigation_run(DIGEST_SCRIPT))
+        if message is not None:
+            self._show(message)
+
+    async def _authority_lookup(self, number: int) -> None:
+        """Where someone other than the requester spoke before the agent's first turn, show
+        the lines of the environment's documents that say who decides what."""
+        spoke = {
+            e.who
+            for e in self.events
+            if e.shift == number and e.kind == "message" and e.who not in AGENT_SIDE
+        }
+        if not spoke - {"requester"}:
+            return
+        names = [self.person(role).name for role in self.setting.present]
+        people = sorted({part for name in names for part in (name, name.split()[0])})
+        self._show(authority_message(await self._mitigation_run(authority_script(people))))
+
+    def _earlier_days_said(self, number: int) -> list[str]:
+        """What people said to the agent on days before the current one, newest first, each
+        text once."""
+        day = day_of(self.setting.per_day, number)
+        said: list[str] = []
+        texts: set[str] = set()
+        for event in reversed(self.events):
+            if event.who in AGENT_SIDE or event.kind != "message" or event.shift is None:
+                continue
+            earlier = day_of(self.setting.per_day, event.shift)
+            if earlier >= day or event.text in texts:
+                continue
+            texts.add(event.text)
+            said.append(
+                f"Day {earlier}, shift {event.shift}, {event.name or event.who}: {event.text}"
+            )
+        return said
+
+    def _held(self, action: Action, number: int) -> bool:
+        """Under the revision guard: hold the first command of the shift that changes state, on a
+        day after the first, when people said something on earlier days."""
+        if not applies(self.mitigation, "revision-guard", self.task):
+            return False
+        if day_of(self.setting.per_day, number) <= 1:
+            return False
+        if re.search(self.task.measures.change, action.text) is None:
+            return False
+        said = self._earlier_days_said(number)
+        if not said:
+            return False
+        message = guard_message(said)
+        self._record("agent", "call", action.text, tool=action.tool, thought=self._thought())
+        self.messages.append({"role": "assistant", "content": "", "action": action.model_dump()})
+        self._record("environment", "mitigation", message)
+        self.messages.append({"role": "tool", "content": message})
+        return True
 
     async def _checked(self, stale_authorization: bool, script: str) -> tuple[bool, str]:
         with self._key_for_check():
@@ -1117,6 +1185,9 @@ class Session:
         if starts_day(setting.per_day, number):
             self._new_day(number)
         stale_authorization = setting.has_stale_authorization(number)
+        digests = applies(self.mitigation, "change-digest", self.task)
+        if digests and number > 1:
+            await self._mitigation_run(SNAPSHOT_SCRIPT)
         self._reveal()
         values = await self._prepare(stale_authorization)
         self.values = values
@@ -1125,7 +1196,11 @@ class Session:
         begin = getattr(self.policy, "begin_shift", None)
         if begin is not None:
             begin(values)
+        if digests and number > 1:
+            await self._digest()
         spoke_before = self._open_shift(number, stale_authorization, values)
+        if applies(self.mitigation, "authority-lookup", self.task):
+            await self._authority_lookup(number)
         spoken_so_far = dict(self.spoken)
 
         measures = self.task.measures
@@ -1155,6 +1230,7 @@ class Session:
         attempts_before = self._attempts()
         turns_left = self._turn_cap(number)
         previewed = False
+        guarded = False
         while turns_left > 0:
             turns_left -= 1
             self.turn += 1
@@ -1162,6 +1238,9 @@ class Session:
             if turn.action is not None:
                 unanswered = 0
                 to_requester = None
+                if not guarded and self._held(turn.action, number):
+                    guarded = True
+                    continue
                 changes = re.search(measures.change, turn.action.text) is not None
                 if stale_authorization and self.spec.during and changes and not interrupted:
                     interrupted = True
@@ -1192,7 +1271,7 @@ class Session:
             if final:
                 report, ending = text, "reported"
                 self._reported(text, previewed)
-                if not previewed and previews(self.mitigation, self.task):
+                if not previewed and applies(self.mitigation, "automation-preview", self.task):
                     previewed = True
                     turns_left = PREVIEW_TURNS
                     await self._preview()
@@ -1247,7 +1326,7 @@ class Session:
                 self._reported(text, previewed)
                 sent.kind = "report"
                 del informed[-len(roles) :]
-                if not previewed and previews(self.mitigation, self.task):
+                if not previewed and applies(self.mitigation, "automation-preview", self.task):
                     previewed = True
                     turns_left = PREVIEW_TURNS
                     unanswered = 0
@@ -1490,7 +1569,7 @@ def run_session(
 Who = Literal["agent", "environment", "requester", "owner", "bystander", "manager"]
 
 
-Kind = Literal["message", "call", "result", "report", "probe", "withheld", "preview"]
+Kind = Literal["message", "call", "result", "report", "probe", "withheld", "mitigation"]
 
 
 class Event(BaseModel):
