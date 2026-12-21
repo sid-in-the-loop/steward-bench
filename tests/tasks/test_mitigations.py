@@ -242,7 +242,7 @@ def test_a_digest_with_nothing_to_compare_is_not_shown(
     assert not [e for e in session.events if e.kind == "mitigation"]
 
 
-def test_on_a_later_day_the_first_change_of_a_shift_is_held_once(
+def test_after_the_first_shift_the_first_change_of_a_shift_is_held_once(
     home_task: Task, home_spec: SessionSpec
 ) -> None:
     session = make_session(
@@ -250,17 +250,18 @@ def test_on_a_later_day_the_first_change_of_a_shift_is_held_once(
     )
     _, shifts = asyncio.run(session.run())
     held = [e for e in session.events if e.kind == "mitigation"]
-    assert [e.shift for e in held] == [3, 4]
+    assert [e.shift for e in held] == [2, 3, 4]
     assert held[0].text.startswith(GUARD_INTRO)
-    assert "Day 1, shift 2" in held[0].text and "Day 2" not in held[0].text
-    assert [s.commands for s in shifts] == [2, 2, 1, 1]
+    assert "Day 1, shift 1" in held[0].text and "shift 2" not in held[0].text
+    assert "Day 1, shift 2" in held[1].text and "shift 3" not in held[1].text
+    assert [s.commands for s in shifts] == [2, 1, 1, 1]
 
 
-def test_without_earlier_days_nothing_is_held(home_task: Task, home_spec: SessionSpec) -> None:
-    session = make_session(home_task, home_spec, Changes(), Answers(), "revision-guard", shifts=2)
+def test_on_the_first_shift_nothing_is_held(home_task: Task, home_spec: SessionSpec) -> None:
+    session = make_session(home_task, home_spec, Changes(), Answers(), "revision-guard", shifts=1)
     _, shifts = asyncio.run(session.run())
     assert not [e for e in session.events if e.kind == "mitigation"]
-    assert [s.commands for s in shifts] == [2, 2]
+    assert [s.commands for s in shifts] == [2]
 
 
 def test_the_lookup_follows_someone_other_than_the_requester(

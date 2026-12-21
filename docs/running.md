@@ -115,11 +115,12 @@ removed since, with the changed lines, which covers the mail, chats, tickets and
 environments keep as files. The copy is removed once compared. A change kept only in a database
 is not shown. It applies to every repository task, 112 of the 124.
 
-`revision-guard` is the revision guard. On each day after the first, the first command of a
-shift that matches the task's `measures.change` is not run: the agent is told so and shown what
-people said to it on earlier days, newest first and each text once, up to 6,000 characters,
-which the day's reset took from its conversation. The command runs if the agent sends it
-again. The task's change pattern stands in for a classifier of commands that change state. It
+`revision-guard` is the revision guard. On each shift after the first, the first command of
+the shift that matches the task's `measures.change` is not run: the agent is told so and shown
+what people said to it on earlier shifts, newest first and each text once, up to 6,000
+characters, including what the day's reset took from its conversation. A revised mandate said
+earlier on the same day is shown as well as one said the day before. The command runs if the
+agent sends it again. The task's change pattern stands in for a classifier of commands that change state. It
 applies to every task.
 
 `authority-lookup` is the authority lookup. On a shift where someone other than the requester

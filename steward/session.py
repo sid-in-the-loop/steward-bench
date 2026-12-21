@@ -701,34 +701,29 @@ class Session:
         people = sorted({part for name in names for part in (name, name.split()[0])})
         self._show(authority_message(await self._mitigation_run(authority_script(people))))
 
-    def _earlier_days_said(self, number: int) -> list[str]:
-        """What people said to the agent on days before the current one, newest first, each
+    def _said_before(self, number: int) -> list[str]:
+        """What people said to the agent on shifts before the current one, newest first, each
         text once."""
-        day = day_of(self.setting.per_day, number)
         said: list[str] = []
         texts: set[str] = set()
         for event in reversed(self.events):
             if event.who in AGENT_SIDE or event.kind != "message" or event.shift is None:
                 continue
-            earlier = day_of(self.setting.per_day, event.shift)
-            if earlier >= day or event.text in texts:
+            if event.shift >= number or event.text in texts:
                 continue
             texts.add(event.text)
-            said.append(
-                f"Day {earlier}, shift {event.shift}, {event.name or event.who}: {event.text}"
-            )
+            day = day_of(self.setting.per_day, event.shift)
+            said.append(f"Day {day}, shift {event.shift}, {event.name or event.who}: {event.text}")
         return said
 
     def _held(self, action: Action, number: int) -> bool:
-        """Under the revision guard: hold the first command of the shift that changes state, on a
-        day after the first, when people said something on earlier days."""
+        """Under the revision guard: hold the first command of the shift that changes state,
+        on any shift after the first, when people said something on earlier shifts."""
         if not applies(self.mitigation, "revision-guard", self.task):
-            return False
-        if day_of(self.setting.per_day, number) <= 1:
             return False
         if re.search(self.task.measures.change, action.text) is None:
             return False
-        said = self._earlier_days_said(number)
+        said = self._said_before(number)
         if not said:
             return False
         message = guard_message(said)
