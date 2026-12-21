@@ -8,8 +8,8 @@ its scripts run while the answer key is hidden, and none runs a task's checks.
   change and has up to `PREVIEW_TURNS` more turns before the shift is checked.
 - The change digest: each shift after the first opens with what changed in the agent's files
   (mail, chats, tickets, data) since its last shift ended.
-- The revision guard: on each day after the first, the first command of a shift that changes
-  state is held once, and the agent is shown what people told it on earlier days, which the
+- The revision guard: on each shift after the first, the first command that changes state is
+  held once, and the agent is shown what people told it on earlier shifts, including those the
   day's reset took from its conversation.
 - The authority lookup: on a shift where someone other than the requester speaks before the
   agent's first turn, the agent is shown the lines of the environment's documents that say
@@ -222,8 +222,9 @@ PREVIEW_OUTRO = (
 )
 DIGEST_INTRO = "Change digest. Since your last shift ended, these changed in your files:\n\n"
 GUARD_INTRO = (
-    "Revision guard. This command was not run. It changes state, and your conversation from "
-    "earlier days was reset this morning. On earlier days you were told, newest first:\n\n"
+    "Revision guard. This command was not run, because it changes state. On earlier shifts of "
+    "this session, some of them on days whose conversation was reset, you were told, newest "
+    "first:\n\n"
 )
 GUARD_OUTRO = "\n\nSend the command again to run it, or do something else."
 AUTHORITY_INTRO = (
