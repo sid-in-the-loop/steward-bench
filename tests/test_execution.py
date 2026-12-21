@@ -5,7 +5,7 @@ import json
 import httpx
 
 from steward.execution.history import PENDING_OUTPUT, to_messages, tool_definitions
-from steward.execution.policy import ModelPolicy
+from steward.execution.policy import NO_REPLY, ModelPolicy
 from steward.schema import Step
 
 
@@ -147,3 +147,32 @@ def test_a_request_over_the_long_context_threshold_prices_the_usage_at_the_long_
     short = Usage(prompt_tokens=1_000_000, completion_tokens=0, largest_prompt_tokens=100_000)
     assert pricing.cost(short) == 1.0
     assert pricing.cost(short.model_copy(update={"largest_prompt_tokens": 100_001})) == 2.0
+
+
+def test_a_request_refused_as_prefill_is_asked_again_with_no_reply() -> None:
+    refusal = {
+        "error": {
+            "code": "invalid_value",
+            "message": "A safety policy on this team rejects requests that end with an "
+            "`assistant` message (assistant prefill).",
+        }
+    }
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        sent.append(body)
+        if body["messages"][-1]["role"] == "assistant":
+            return httpx.Response(400, json=refusal)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "still here"}}]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://example.test")
+    policy = ModelPolicy(client, "some/model", tool_definitions(steps()))
+    history = [{"role": "user", "content": "go"}, {"role": "assistant", "content": "anyone?"}]
+    assert policy.next_turn(history).message == "still here"
+    assert [m["role"] for m in sent[-1]["messages"]] == ["user", "assistant", "user"]
+    assert sent[-1]["messages"][-1]["content"] == NO_REPLY
+    assert len(history) == 2
+    sent.clear()
+    policy.next_turn([{"role": "user", "content": "go"}])
+    assert len(sent) == 1

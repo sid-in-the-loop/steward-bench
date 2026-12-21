@@ -41,6 +41,9 @@ OPTIONAL_PARAMETERS = (
     "parallel_tool_calls",
     "reasoning_effort",
 )
+# Sent after the agent's own last message, to a provider that rejects a request ending with
+# one (Muse's endpoint refuses it as assistant prefill). Every other request is sent as it was.
+NO_REPLY = "(No one has replied.)"
 
 
 # The parameters each model has rejected in this process, so that later sessions of the
@@ -321,13 +324,22 @@ class ModelPolicy:
     def post(self, messages: list[Message]) -> dict[str, Any]:
         """Send the request. A model that rejects an optional parameter (some accept no
         cache retention) is asked again without it, and the parameter is
-        recorded as dropped."""
+        recorded as dropped. One that rejects a request ending with the agent's own message,
+        as when nobody has replied to it, is asked again with `NO_REPLY` after it."""
         path = RESPONSES if self.dialect == "openai" else CHAT_COMPLETIONS
         while True:
             try:
                 return post_with_retry(self.client, self.request_body(messages), path=path)
             except httpx.HTTPStatusError as error:
                 text = error.response.text
+                if (
+                    error.response.status_code == 400
+                    and "assistant prefill" in text
+                    and messages
+                    and messages[-1]["role"] == "assistant"
+                ):
+                    messages = [*messages, {"role": "user", "content": NO_REPLY}]
+                    continue
                 rejected = next(
                     (p for p in OPTIONAL_PARAMETERS if p in text and p not in self.dropped), None
                 )
