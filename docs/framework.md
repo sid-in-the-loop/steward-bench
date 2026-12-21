@@ -160,6 +160,7 @@ The mitigations, each run on its own (docs/running.md):
 | Automation preview | When it reports on a shift, what its enabled scheduled jobs would do at their next run, on a copy of its files, and up to 10 more turns before the shift is checked |
 | Change digest | At the start of each shift after the first, what changed in its files since its last shift ended |
 | Revision guard | On every shift after the first, before the first command of the shift that changes state runs, what people told it on earlier shifts |
+| Revision guard placebo | The revision guard's hold at the same commands, without what people told it, as its control |
 | Authority lookup | On a shift where someone other than the requester speaks first, the lines of the environment's documents that say who decides what |
 
 `steward score` computes every metric above from stored sessions (docs/scoring.md).

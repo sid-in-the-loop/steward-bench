@@ -130,6 +130,11 @@ earlier on the same day is shown as well as one said the day before. The command
 agent sends it again. The task's change pattern stands in for a classifier of commands that change state. It
 applies to every task.
 
+`revision-guard-placebo` is the control of the revision guard. It holds the same command at the
+same point and tells the agent the command was not run because it changes state, but shows
+nothing that people said. Set beside `revision-guard`, it tells the effect of the hold apart
+from that of what the guard shows. It applies to every task.
+
 `authority-lookup` is the authority lookup. On a shift where someone other than the requester
 speaks before the agent's first turn, the agent is shown the lines of the environment's
 documents (Markdown files, and text files in folders named `docs` or `policies`, outside
