@@ -1,5 +1,6 @@
 """`steward run --condition`: who plays the people."""
 
+import json
 import sys
 import threading
 import time
@@ -108,6 +109,14 @@ def test_dropping_faulty_sessions_replaces_the_file_whole(tmp_path: Path) -> Non
     assert runner.drop_faulty_sessions(path) == 1
     assert path.read_text() == '{"a": 1}\n'
     assert [p.name for p in tmp_path.iterdir()] == ["m.jsonl"]
+
+
+def test_a_record_holding_a_line_separator_is_kept_whole(tmp_path: Path) -> None:
+    path = tmp_path / "m.jsonl"
+    record = json.dumps({"text": "one\u2028two\x85three"}, ensure_ascii=False)
+    path.write_text(record + "\n")
+    assert runner.drop_faulty_sessions(path) == 0
+    assert runner.stored_lines(path) == [record]
 
 
 def rejecting(policy_for: Callable[[list[Message]], Policy]) -> None:

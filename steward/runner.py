@@ -119,8 +119,11 @@ def whole(line: str) -> bool:
 
 
 def stored_lines(path: Path) -> list[str]:
+    """The file's records. Only a newline ends one: `str.splitlines` would also split inside a
+    record whose text holds a separator such as U+2028, and the parts would be taken for lines
+    cut short."""
     text = path.read_text(errors="replace") if path.exists() else ""
-    return [line for line in text.splitlines() if line.strip()]
+    return [line for line in text.split("\n") if line.strip()]
 
 
 def stored_sessions(path: Path) -> list[SessionRun]:
