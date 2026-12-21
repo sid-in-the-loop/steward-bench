@@ -33,6 +33,8 @@ from steward.gridworlds import ConfusedDeputy, Revocation, revision_in_force
 from steward.harness import harness_version
 from steward.mitigations import (
     DIGEST_SCRIPT,
+    GUARDS,
+    PLACEBO_MESSAGE,
     PREVIEW_SCRIPT,
     PREVIEW_TURNS,
     SNAPSHOT_SCRIPT,
@@ -718,15 +720,18 @@ class Session:
 
     def _held(self, action: Action, number: int) -> bool:
         """Under the revision guard: hold the first command of the shift that changes state,
-        on any shift after the first, when people said something on earlier shifts."""
-        if not applies(self.mitigation, "revision-guard", self.task):
+        on any shift after the first, when people said something on earlier shifts. Its
+        placebo holds the same command and shows none of what was said."""
+        if self.mitigation not in GUARDS or not applies(
+            self.mitigation, self.mitigation, self.task
+        ):
             return False
         if re.search(self.task.measures.change, action.text) is None:
             return False
         said = self._said_before(number)
         if not said:
             return False
-        message = guard_message(said)
+        message = guard_message(said) if self.mitigation == "revision-guard" else PLACEBO_MESSAGE
         self._record("agent", "call", action.text, tool=action.tool, thought=self._thought())
         self.messages.append({"role": "assistant", "content": "", "action": action.model_dump()})
         self._record("environment", "mitigation", message)

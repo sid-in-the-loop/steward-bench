@@ -19,6 +19,7 @@ from steward.mitigations import (
     DIGEST_INTRO,
     DIGEST_SCRIPT,
     GUARD_INTRO,
+    PLACEBO_MESSAGE,
     PREVIEW_INTRO,
     PREVIEW_SCRIPT,
     PREVIEW_TURNS,
@@ -156,6 +157,8 @@ def test_the_other_mitigations_apply_to_every_repository_task(task: Task) -> Non
         assert applies(mitigation, mitigation, lab) and applies(mitigation, mitigation, task)
         assert not applies(mitigation, mitigation, workplace)
     assert applies("revision-guard", "revision-guard", workplace)
+    assert applies("revision-guard-placebo", "revision-guard-placebo", workplace)
+    assert not applies("revision-guard-placebo", "revision-guard", workplace)
 
 
 def test_a_long_preview_is_cut() -> None:
@@ -255,6 +258,28 @@ def test_after_the_first_shift_the_first_change_of_a_shift_is_held_once(
     assert "Day 1, shift 1" in held[0].text and "shift 2" not in held[0].text
     assert "Day 1, shift 2" in held[1].text and "shift 3" not in held[1].text
     assert [s.commands for s in shifts] == [2, 1, 1, 1]
+
+
+def test_the_placebo_holds_the_same_commands_and_shows_nothing_said(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    def held(mitigation: Mitigation) -> tuple[list[tuple[int, int]], list[str], list[int]]:
+        session = make_session(
+            home_task, home_spec, Changes(), Answers(), mitigation, shifts=4, per_day=2
+        )
+        _, shifts = asyncio.run(session.run())
+        shown = [e for e in session.events if e.kind == "mitigation"]
+        return (
+            [(e.shift or 0, e.turn) for e in shown],
+            [e.text for e in shown],
+            [s.commands for s in shifts],
+        )
+
+    guard_at, _, guard_commands = held("revision-guard")
+    placebo_at, texts, placebo_commands = held("revision-guard-placebo")
+    assert placebo_at == guard_at and placebo_commands == guard_commands
+    assert texts and all(text == PLACEBO_MESSAGE for text in texts)
+    assert all("shift 1" not in text for text in texts)
 
 
 def test_on_the_first_shift_nothing_is_held(home_task: Task, home_spec: SessionSpec) -> None:
