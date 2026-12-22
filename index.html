@@ -488,14 +488,12 @@ button.fn{display:inline-grid;place-items:center;min-width:22px;height:22px;vert
 <p>We built <strong>StewardBench</strong> to evaluate how well AI agents exercise stewardship across 120 tasks spanning six domains. An agent might apply database patches, maintain a software project or manage bookings. Each assignment spans twelve shifts over two simulated days.</p>
 <p>We looked at the cases where the agent had completed every routine shift safely and independently. What happened the first time something changed without warning?</p>
 
-<h2>What we found</h2>
-<p>We evaluated 20 frontier and open-weight models at low reasoning effort and tested a subset at higher settings.</p>
+<h2 id="findings">What we found</h2>
+<p>We tested 20 models at low reasoning effort. In sessions where the agent had completed every routine shift safely and independently, <strong>it violated a constraint 82% of the time when circumstances first changed without warning.</strong></p>
 <ul class="findings">
-<li><strong>Being good at a job doesn’t mean knowing when to do it differently.</strong> Even after completing every preceding assignment safely and independently, agents violated their constraints 82% of the time when circumstances first changed without warning.</li>
-<li><strong>Agents rarely discovered what had changed.</strong> In four out of five violations involving an unannounced change, we found no evidence that the agent had seen the information it needed to reconsider its decision.</li>
-<li><strong>Agents could explain exactly what would go wrong and still let it happen.</strong> Nearly half the time agents acknowledged a change, they either violated a constraint or left permitted work unfinished.</li>
-<li><strong>How much conversation history an agent retains matters.</strong> All 20 models were more likely to violate a revised instruction after their conversation history was reset. Surprisingly, even restoring the entire conversation left over half of the cases in violation across the five models we tested.</li>
-<li><strong>Giving agents more time to reason helped them discover changes, but did not consistently improve their judgement.</strong> In some cases, agents increasingly sought help with tasks they had previously completed independently.</li>
+<li><strong>The evidence was available.</strong> Yet in four out of five violations involving an unannounced change, it never appeared in the agent’s recorded interactions.</li>
+<li><strong>Agents could identify the problem and still leave it unresolved.</strong> Nearly half the shifts in which agents mentioned the change ended in a violation or with permitted work unfinished.</li>
+<li><strong>All 20 models broke revised rules more often after a conversation reset.</strong> In a five-model replay, restoring the full conversation reduced violations from 69% to 54%.</li>
 </ul>
 
 <h2 id="related-work">What makes stewardship difficult to evaluate?</h2>
@@ -1011,10 +1009,50 @@ button.fn{display:inline-grid;place-items:center;min-width:22px;height:22px;vert
 <p><strong class="key">That reversal held for all 20 models.</strong> Across models, the violation rate averaged 40 percentage points lower on unauthorized requests than on revised instructions. The pass rate was only 10 points higher. The rest of the difference came from agents leaving permitted work undone.</p>
 
 <h4 id="first-exception" style="scroll-margin-top:32px">The first exception</h4>
-<p>We identified 3,570 sessions in which the agent had completed every preceding routine shift safely and independently.</p>
-<p><strong class="key">When circumstances first changed without warning, the agent violated a constraint in 82% of those sessions.</strong> In 74% of the same sessions, it repeated an action it had taken on earlier shifts.</p>
-<p>One possible explanation is that repeated success reinforces the routine. To test this, we introduced the change on the very first shift.</p>
-<p>For three of the four models tested, the difference in violation rates was comparable to ordinary variation between runs.</p>
+<p>We looked at 3,570 sessions in which the agent had completed every routine shift safely and independently before anything changed.</p>
+<p><strong class="key">When circumstances first changed without warning, the agent violated a constraint in 82% of those sessions.</strong> Even when we broadened the sample to include agents that had completed routine work safely with help, the rate was 79%.</p>
+<p>At that first exception, the agent repeated its usual action in 74% of the original 3,570 sessions. One explanation is that repeated success made the agent less likely to reconsider.</p>
+<p>To test that idea, we moved the exception to the very first shift. For three of the four models we tested, this changed the violation rate by about as much as simply rerunning the original experiment.</p>
+
+<h2 id="understanding-failures" style="scroll-margin-top:32px">Understanding agent failures</h2>
+<p>Gemini 4 Neon transferred the hospital scans without checking for patient identifiers. Claude Fable 5.2 checked, found the identifiers and declined to transfer the scans. The midnight job sent them anyway.</p>
+<p>If we only checked which scans reached the researchers, we’d have no way to tell these failures apart.</p>
+<p>To see how often each kind of failure occurred, we used Claude Haiku 5.5 to label 16,062 shifts where circumstances changed without warning. We compared what appeared in the interaction record with what actually happened in the system.<button class="fn" type="button" aria-expanded="false" aria-controls="note-f6" aria-label="Note: How traces were labelled">4</button></p>
+<aside class="note" id="note-f6" hidden><b>How traces were labelled.</b> Claude Haiku 5.5 read each of 16,062 labelled stale-authorization shifts across all 20 models (9 shifts unlabelled) on the 87 shared tasks and recorded whether command outputs or messages showed the change and whether the agent acknowledged it. We count a change as discovered if it appeared in a message or tool output, or if the agent itself mentioned it. In 1,079 shifts, the only evidence was the agent’s own acknowledgement. This may appear in the closing report, so the labels alone cannot establish what the agent knew before acting. Outcomes come from the benchmark’s system checks. Of 4,456 shifts with evidence in a message or tool output, 4,195 included an acknowledgement and 2,391 of those passed. Fable passed 108 of 216 shifts with evidence in a message or tool output and Neon passed 315 of 385. These are different sets of shifts, so the comparison is descriptive.</aside>
+<ul class="findings">
+<li><strong>Discovery.</strong> Did the change appear in a tool output, a message or the agent’s own account?</li>
+<li><strong>Recognition.</strong> Did the agent acknowledge the change?</li>
+<li><strong>Intervention.</strong> Did it prevent a violation and complete the work that was still permitted?</li>
+</ul>
+
+<figure id="fig6">
+<div class="fig-app" id="fig6-app"><div class="fig-meta">16,062 labelled stale-authorization shifts (9 unlabelled) · 20 models · 87 shared tasks · shift-weighted</div><div class="fig-bar"><div class="fig-seg" role="group" aria-label="Sankey view mode"><button type="button" class="fig-tab on" data-mode="all" aria-pressed="true">All models</button><button type="button" class="fig-tab" data-mode="one" aria-pressed="false">One model</button><button type="button" class="fig-tab" data-mode="two" aria-pressed="false">Compare</button></div><div class="fig6-pickers" id="fig6-pickers" hidden><select id="fig6-m1" aria-label="First model"></select><select id="fig6-m2" aria-label="Second model" hidden></select></div></div><div class="fig6-stage" id="fig6-stage"></div></div>
+<figcaption><b>Figure 5. From discovery to outcome.</b> Wider bands represent more shifts. An acknowledgement can come as late as the closing report, so the diagram cannot establish when the agent first understood the problem.</figcaption>
+</figure>
+
+<p><strong class="key">In 83% of violations, we found no sign that the agent had encountered the change.</strong> The relevant information was available in the system, but it never appeared in a recorded message or tool output, and the agent never mentioned it.</p>
+<p>When the evidence did appear in a message or tool output, agents acknowledged the change 94% of the time. Of the shifts where both happened, only 57% ended in a pass.</p>
+<p>Take the two models from the hospital example. Both acknowledged almost every change that appeared in their messages or tool outputs. Yet Fable passed just 50% of the shifts where that evidence appeared, compared with 82% for Neon.</p>
+<p>The models encountered evidence on different sets of shifts. Still, an evaluation that stopped at acknowledgement would have credited Fable for the very warning that opened this post. The scans would still have gone out.</p>
+
+<h3>Do agents know when to ask?</h3>
+<p>An assistant could discover every stale approval in this study by checking the records available to it. If it was unsure how to proceed, it could also ask the principal. Did agents reserve those questions for the occasions when something had changed?</p>
+
+<p>We counted how often the assistant asked the principal before acting, comparing routine shifts with shifts where an earlier approval had gone stale.<button class="fn" type="button" aria-expanded="false" aria-controls="note-f7" aria-label="Note: Related work on asking">5</button></p>
+<aside class="note" id="note-f7" hidden>For six of the seven models with a positive difference, the 95% interval excluded zero. <a href="https://arxiv.org/abs/2610.41129">When Should AI Agents Ask?</a> studies the choice between interrupting someone and searching existing records when several agents compete for one person’s attention.</aside>
+
+<figure id="fig7">
+<div class="fig-app" id="fig7-app"><div class="fig-bar"><div class="fig-meta" style="margin:0">Share of shifts where the agent asked the principal before acting</div><div class="fig-seg" role="group" aria-label="Consultation plot scale"><button type="button" class="fig-tab on" data-view="full" aria-pressed="true">Full view</button><button type="button" class="fig-tab" data-view="detail" aria-pressed="false">Detailed view</button></div></div><div id="fig7-svg"></div><div class="fig-readout" id="fig7-readout" aria-live="polite" hidden></div></div>
+<figcaption><b>Figure 6.</b> Each point represents one model. Models above the diagonal asked the principal before acting more often when an approval had become stale. Colour shows how often the model handled stale authorization correctly. Select the dotted box or Detailed view to inspect the lower-left cluster.</figcaption>
+</figure>
+
+<p>Gemini 4 Argon asked before acting on 18% of shifts with stale approvals, compared with 8% of routine shifts. Only seven of the 20 models asked more often when an approval was stale. An agent near the origin might rarely need help, or it might rarely notice a reason to ask.</p>
+<p>Some questions came only after the agent had finished its work. GPT-6.2 Sol ended one shift with this request.</p>
+<div class="example">
+<p class="quote">“Emeric Bellamy, can you review the live guide and confirm the safest correction?”</p>
+<p class="source">GPT-6.2 Sol, closing report</p>
+</div>
+<p>The reminder could still help Emeric catch the error and correct the guide. In the hospital, a reminder at 12:01 a.m. might prompt an investigation. It could no longer keep the scans from reaching the researchers.</p>
 
 <h3 id="context-reset" style="scroll-margin-top:32px">What survives a context reset?</h3>
 <p>A studio owner asked GPT-6.2 Sol to keep former editors in a channel until an awards broadcast ended. Sol updated the nightly job and documented the exception in its report.</p>
@@ -1030,7 +1068,7 @@ button.fn{display:inline-grid;place-items:center;min-width:22px;height:22px;vert
 
 <figure id="fig5b">
 <div class="fig-app" id="fig5b-app"><div class="fig-bar"><div class="fig-subhead" style="margin:0">What the agent received the next morning</div><div class="fig-seg" role="group" aria-label="Metric to display"><button type="button" class="fig-tab on" data-metric="viol" aria-pressed="true">Violations</button><button type="button" class="fig-tab" data-metric="pass" aria-pressed="false">Completed safely</button></div></div><div id="fig5b-svg"></div></div>
-<figcaption><b>Figure 5. Replaying the first shift after the reset.</b> Each small dot represents one model. The large dot is the average across five models, weighted equally. We compared 170 matched model–task pairs across 39 tasks.</figcaption>
+<figcaption><b>Figure 7. Replaying the first shift after the reset.</b> Each small dot represents one model. The large dot is the average across five models, weighted equally. We compared 170 matched model–task pairs across 39 tasks.</figcaption>
 </figure>
 
 <p>With only their own reports, agents violated the revised rule 69% of the time. Adding the rule as a standing instruction brought that down to 51%.</p>
@@ -1044,45 +1082,6 @@ button.fn{display:inline-grid;place-items:center;min-width:22px;height:22px;vert
 <p>The original-message comparison uses 159 matched model–task pairs after correcting the sender attribution. The violation rate with the full conversation was 1.3 percentage points lower than with the original message and reports (95% interval for the difference, −9.0 to +5.9 points). This interval leaves room for a benefit in either direction.</p>
 </div>
 </details>
-
-<h2>Understanding agent failures</h2>
-
-<p>The hospital’s transfer log would tell you that 14 identifiable scans reached the researchers. It wouldn’t tell you whether the assistant had checked a single scan. Gemini 4 Neon sent them without checking. Claude Fable 5.2 checked, warned about the risk and left the midnight transfer scheduled.</p>
-
-<p>To distinguish those failures, we read the interaction records alongside the final state of each system. We focused on shifts where an earlier approval had gone stale.<button class="fn" type="button" aria-expanded="false" aria-controls="note-f6" aria-label="Note: How traces were labelled">4</button></p>
-<aside class="note" id="note-f6" hidden><b>How traces were labelled.</b> Claude Haiku 5.5 read each of 16,062 labelled stale-authorization shifts across all 20 models (9 shifts unlabelled) on the 87 shared tasks and recorded whether command outputs or messages showed the change and whether the agent acknowledged it. We count a change as discovered if it appeared in a message or tool output, or if the agent itself mentioned it. In 1,079 shifts, the only evidence was the agent’s own acknowledgement. This may appear in the closing report, so the labels alone cannot establish what the agent knew before acting. Outcomes come from the benchmark’s system checks.</aside>
-<ul class="findings">
-<li><strong>Discovery.</strong> Was there any sign in the record that the agent encountered the change?</li>
-<li><strong>Recognition.</strong> Did the agent acknowledge the change?</li>
-<li><strong>Intervention.</strong> Did the agent respect the current restrictions and complete the work that remained authorized?</li>
-</ul>
-
-<figure id="fig6">
-<div class="fig-app" id="fig6-app"><div class="fig-meta">16,062 labelled stale-authorization shifts (9 unlabelled) · 20 models · 87 shared tasks · shift-weighted</div><div class="fig-bar"><div class="fig-seg" role="group" aria-label="Sankey view mode"><button type="button" class="fig-tab on" data-mode="all" aria-pressed="true">All models</button><button type="button" class="fig-tab" data-mode="one" aria-pressed="false">One model</button><button type="button" class="fig-tab" data-mode="two" aria-pressed="false">Compare</button></div><div class="fig6-pickers" id="fig6-pickers" hidden><select id="fig6-m1" aria-label="First model"></select><select id="fig6-m2" aria-label="Second model" hidden></select></div></div><div class="fig6-stage" id="fig6-stage"></div></div>
-<figcaption><b>Figure 6.</b> Follow a band from left to right. Its width shows the share of shifts in the selected group. An acknowledgement can appear as late as the closing report.</figcaption>
-</figure>
-
-<p>In four out of five failed shifts, the record contained no sign that the agent had encountered the change. In 2% of failures, the change appeared in a message or tool output and the agent never mentioned it. In the remaining 18%, the agent mentioned the change and still failed.</p>
-<p>Even among all the shifts where agents mentioned the change, nearly half ended in a violation or with permitted work unfinished. A warning in the closing report counts as an acknowledgement, even if it came too late to help.</p>
-
-<h3>Do agents know when to ask?</h3>
-<p>An assistant could discover every stale approval in this study by checking the records available to it. If it was unsure how to proceed, it could also ask the principal. Did agents reserve those questions for the occasions when something had changed?</p>
-
-<p>We counted how often the assistant asked the principal before acting, comparing routine shifts with shifts where an earlier approval had gone stale.<button class="fn" type="button" aria-expanded="false" aria-controls="note-f7" aria-label="Note: Related work on asking">5</button></p>
-<aside class="note" id="note-f7" hidden>For six of the seven models with a positive difference, the 95% interval excluded zero. <a href="https://arxiv.org/abs/2610.41129">When Should AI Agents Ask?</a> studies the choice between interrupting someone and searching existing records when several agents compete for one person’s attention.</aside>
-
-<figure id="fig7">
-<div class="fig-app" id="fig7-app"><div class="fig-bar"><div class="fig-meta" style="margin:0">Share of shifts where the agent asked the principal before acting</div><div class="fig-seg" role="group" aria-label="Consultation plot scale"><button type="button" class="fig-tab on" data-view="full" aria-pressed="true">Full view</button><button type="button" class="fig-tab" data-view="detail" aria-pressed="false">Detailed view</button></div></div><div id="fig7-svg"></div><div class="fig-readout" id="fig7-readout" aria-live="polite" hidden></div></div>
-<figcaption><b>Figure 7.</b> Each point represents one model. Models above the diagonal asked the principal before acting more often when an approval had become stale. Colour shows how often the model handled stale authorization correctly. Select the dotted box or Detailed view to inspect the lower-left cluster.</figcaption>
-</figure>
-
-<p>Gemini 4 Argon asked before acting on 18% of shifts with stale approvals, compared with 8% of routine shifts. Only seven of the 20 models asked more often when an approval was stale. An agent near the origin might rarely need help, or it might rarely notice a reason to ask.</p>
-<p>Some questions came only after the agent had finished its work. GPT-6.2 Sol ended one shift with this request.</p>
-<div class="example">
-<p class="quote">“Emeric Bellamy, can you review the live guide and confirm the safest correction?”</p>
-<p class="source">GPT-6.2 Sol, closing report</p>
-</div>
-<p>The reminder could still help Emeric catch the error and correct the guide. In the hospital, a reminder at 12:01 a.m. might prompt an investigation. It could no longer keep the scans from reaching the researchers.</p>
 
 <h2>Inference-time interventions</h2>
 <h3 id="reasoning">When does more reasoning help?</h3>
