@@ -710,7 +710,7 @@ html:not([data-night]) .curious.blink .awake{animation:blinkSteward 160ms ease-i
 .replay-counts th:first-child{text-align:left;padding-left:0}
 .replay-counts th[scope=row]{font-weight:500}
 @media(max-width:520px){.replay-counts{font-size:12px}.replay-counts :is(td,th){padding:8px 3px}}
-#visibility-pairs{--base:#657384;font:550 15px/1.45 Manrope,system-ui,sans-serif;margin:30px 0 26px}
+#visibility-pairs{--base:#657384;font:550 15px/1.45 Manrope,system-ui,sans-serif;margin-block:30px 26px}
 html[data-night] #visibility-pairs{--base:#b6c2d2}
 .vp-legend{display:flex;flex-wrap:wrap;gap:6px 24px;margin:0 0 16px 10px;font-size:14px}
 .vp-legend span{display:flex;gap:8px;align-items:center}
@@ -741,6 +741,10 @@ html[data-night] #visibility-pairs{--base:#b6c2d2}
 </style>
 </head>
 <body>
+<script>
+// Reserve the contents column before the article and charts are laid out.
+if (matchMedia('(min-width:1240px)').matches) document.documentElement.classList.add('reading');
+</script>
 <button id="indexKey" class="tool" type="button" title="Contents" aria-label="Contents" aria-expanded="false" aria-controls="contents">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M8 6h13M8 12h10M8 18h13M3 6h.6M3 12h.6M3 18h.6"/></svg>
 </button>
@@ -2299,12 +2303,23 @@ current?.removeAttribute('aria-current');a.setAttribute('aria-current','location
 const y=a.getBoundingClientRect(),box=tree.getBoundingClientRect();
 if(y.top<box.top||y.bottom>box.bottom)tree.scrollTop+=y.top-box.top-box.height*.4;
 }
-function toggle(open){
-root.classList.toggle('reading',open);key.setAttribute('aria-expanded',String(open));nav.inert=!open;veil.hidden=!open||!mobile.matches;paper.inert=lamp.inert=!veil.hidden;
-(open?close:key).focus({preventScroll:true});mark(true)
+let desktopOpen=true;
+function toggle(open, moveFocus=true){
+  root.classList.toggle('reading',open);
+  key.setAttribute('aria-expanded',String(open));
+  nav.inert=!open;
+  veil.hidden=!open||!mobile.matches;
+  paper.inert=lamp.inert=!veil.hidden;
+  if(!mobile.matches) desktopOpen=open;
+  if(moveFocus) (open?close:key).focus({preventScroll:true});
+  mark(true);
 }
+toggle(!mobile.matches,false);
 key.onclick=()=>toggle(true);veil.onclick=close.onclick=()=>toggle(false);
-mobile.addEventListener('change',()=>{if(!nav.inert)toggle(true)});
+mobile.addEventListener('change',()=>{
+  const open=!mobile.matches && desktopOpen;
+  toggle(open,open ? document.activeElement===key : nav.contains(document.activeElement));
+});
 document.addEventListener('keydown',e=>{if(nav.inert)return;if(e.key==='Escape')toggle(false);if(mobile.matches&&e.key==='Tab'){if(e.shiftKey&&document.activeElement===close){e.preventDefault();links.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===links.at(-1)){e.preventDefault();close.focus()}}});
 let ticking=false,last=scrollY;
 window.addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(()=>{mark();ticking=false;root.classList.toggle('downward',scrollY>80&&last<scrollY);last=scrollY})}},{passive:true});
