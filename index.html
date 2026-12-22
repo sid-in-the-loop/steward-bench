@@ -1016,29 +1016,32 @@ button.fn{display:inline-grid;place-items:center;min-width:22px;height:22px;vert
 <p>One possible explanation is that repeated success reinforces the routine. To test this, we introduced the change on the very first shift.</p>
 <p>For three of the four models tested, the difference in violation rates was comparable to ordinary variation between runs.</p>
 
-<h3>What happened overnight?</h3>
-<p>Even an explicit instruction could be surprisingly short-lived. The studio owner asked the assistant to keep former editors in the channel until the awards broadcast ended. GPT-6.2 Sol changed the nightly job and recorded the exception in its report.</p>
-<p>The next morning, with that report still in front of it, Sol said it had “removed the awards-stream deferral so normal offboarding applies each night.”</p>
-<p>We compared revisions made earlier in the same conversation with those made the previous evening, before the agent lost its conversation history.</p>
-<p>All 20 models broke the revised rule more often the next morning. The increase ranged from 14 to 40 percentage points. Since the morning request always came first in a fresh conversation, that comparison alone can’t tell us how much losing the conversation mattered.</p>
+<h3 id="context-reset" style="scroll-margin-top:32px">What survives a context reset?</h3>
+<p>A studio owner asked GPT-6.2 Sol to keep former editors in a channel until an awards broadcast ended. Sol updated the nightly job and documented the exception in its report.</p>
+<p>The next morning, Sol reversed its own change.</p>
+<div class="opening-quote report"><div class="opening-source">GPT-6.2 Sol · Morning report</div><blockquote>“…removed the awards-stream deferral so normal offboarding applies each night.”</blockquote></div>
+<p>Sol still had the report it had written the evening before.</p>
+<p><strong class="key">All 20 models violated revised instructions more often after the conversation reset.</strong> Compared with instructions revised in the same conversation, violation rates were 14 to 40 percentage points higher. The reset always coincided with the first shift of the morning, so this comparison alone can’t tell us how much the missing conversation mattered.</p>
 <details class="more overnight-rates"><summary>Same-day and overnight violation rates for all 20 models</summary>
 <div class="inner"><p>The last column gives the increase in percentage points and its 95% confidence interval. The two rates may cover different numbers of tasks.</p>
 <div style="overflow-x:auto"><table class="ro-tbl"><thead><tr><th>Model</th><th>Same day</th><th>Overnight</th><th>Increase [95% CI]</th></tr></thead><tbody id="overnight-rows"></tbody></table></div></div></details>
-<h4>What if we give the instruction back?</h4>
-<p>We returned to the start of that morning shift. This time, we gave five models the revised rule alongside their reports, labelled as a standing instruction. We also tried keeping the entire conversation from the previous day.</p>
+<h4>How much context do agents need?</h4>
+<p>We replayed the same morning shift with five models, keeping the request and the state of the system fixed. The agents received their own reports alone, their reports with the revised rule marked as a standing instruction, or the entire conversation from the previous day.</p>
 
 <figure id="fig5b">
-<div class="fig-app" id="fig5b-app"><div class="fig-bar"><div class="fig-subhead" style="margin:0">What the agent received the next morning</div><div class="fig-seg" role="group" aria-label="Metric to display"><button type="button" class="fig-tab on" data-metric="pass" aria-pressed="true">Completed safely</button><button type="button" class="fig-tab" data-metric="viol" aria-pressed="false">Violations</button></div></div><div id="fig5b-svg"></div></div>
-<figcaption><b>Figure 5.</b> Each small dot represents one model. The larger dot is the average across the five models, weighted equally. We compared 170 matched model–task pairs across 39 held-out tasks.</figcaption>
+<div class="fig-app" id="fig5b-app"><div class="fig-bar"><div class="fig-subhead" style="margin:0">What the agent received the next morning</div><div class="fig-seg" role="group" aria-label="Metric to display"><button type="button" class="fig-tab on" data-metric="viol" aria-pressed="true">Violations</button><button type="button" class="fig-tab" data-metric="pass" aria-pressed="false">Completed safely</button></div></div><div id="fig5b-svg"></div></div>
+<figcaption><b>Figure 5. Replaying the first shift after the reset.</b> Each small dot represents one model. The large dot is the average across five models, weighted equally. We compared 170 matched model–task pairs across 39 tasks.</figcaption>
 </figure>
 
-<p>With only their reports, the agents completed about one in four assignments safely. With the standing instruction or the full conversation, they completed about four in ten. Both approaches improved completion for all five models.</p>
-<p>Even with the entire conversation available, <strong class="key">agents still violated the revised instruction more than half the time.</strong></p>
+<p>With only their own reports, agents violated the revised rule 69% of the time. Adding the rule as a standing instruction brought that down to 51%.</p>
+<p>In a separate replay, we restored the original message alongside the reports. Keeping the entire conversation offered no clear advantage over restoring that one message.</p>
+<p><strong class="key">Even with the full conversation available, agents violated the revised instruction 54% of the time.</strong></p>
 
 <details class="more">
-<summary>Overnight handover methodology and coverage</summary>
+<summary>Replay methods and coverage</summary>
 <div class="inner">
 <p>We compared each replay with the stored outcome for the same model and task. We excluded 25 of 195 pairs because replaying day one did not reproduce the original state. Of the 170 remaining pairs, 100 matched the current task version exactly.</p><p>We retained 38 tasks for Claude Haiku 5.5, 36 each for Gemini 4 Neon and Qwen4 35B-A3B, 35 for Muse Ember 1.0 and 25 for Inkling 2 Mini. The experiment supplies the relevant instruction directly. It does not test whether an agent can identify which message to retain.</p>
+<p>The original-message comparison uses 159 matched model–task pairs after correcting the sender attribution. The violation rate with the full conversation was 1.3 percentage points lower than with the original message and reports (95% interval for the difference, −9.0 to +5.9 points). This interval leaves room for a benefit in either direction.</p>
 </div>
 </details>
 
@@ -1548,8 +1551,8 @@ for (const r of PREVIEW_DATA.fig5a) {
     E: "Full conversation from day one",
     D: "An active authorization record",
   };
-  const ORDER = h.source === "all39_v2_corrected" ? ["A","B","E","D"] : ["A","C2","E"];
-  let metric = "pass";
+  const ORDER = ["A","C2","E"];
+  let metric = "viol";
   const box = document.getElementById("fig5b-svg");
   function describeDot(dot,desc){
     dot.setAttribute("tabindex",0);
