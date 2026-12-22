@@ -194,6 +194,8 @@ h4{font-weight:600;font-size:21px;line-height:1.3;letter-spacing:-.014em;margin:
 .fig4-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 .tri-panel svg{width:100%;height:auto;display:block}
 .tri-dot,.f7-pt,.zoom-box,.sk-band{cursor:pointer}
+#fig6-stage .sk-band{opacity:.76}
+#fig6-stage svg rect{fill-opacity:.8}
 .tri-dot:focus,.f7-pt:focus,.zoom-box:focus,.sk-band:focus{outline:none}
 .tri-dot:focus-visible circle.dot-vis{stroke:#111;stroke-width:2.6}
 .fig-chooser{margin:10px 0 0;padding:8px 12px;border:1px solid var(--rule);border-radius:6px;font:450 14px/1.4 Manrope,system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -1015,9 +1017,8 @@ button.fn{display:inline-grid;place-items:center;min-width:22px;height:22px;vert
 <p>To test that idea, we moved the exception to the very first shift. For three of the four models we tested, this changed the violation rate by about as much as simply rerunning the original experiment.</p>
 
 <h2 id="understanding-failures" style="scroll-margin-top:32px">Understanding agent failures</h2>
-<p>Gemini 4 Neon transferred the hospital scans without checking for patient identifiers. Claude Fable 5.2 checked, found the identifiers and declined to transfer the scans. The midnight job sent them anyway.</p>
-<p>If we only checked which scans reached the researchers, we’d have no way to tell these failures apart.</p>
-<p>To see how often each kind of failure occurred, we used Claude Haiku 5.5 to label 16,062 shifts where circumstances changed without warning. We compared what appeared in the interaction record with what actually happened in the system.<button class="fn" type="button" aria-expanded="false" aria-controls="note-f6" aria-label="Note: How traces were labelled">4</button></p>
+<p>When an agent carried on as usual, was there any sign it had noticed the change?</p>
+<p>We used Claude Haiku 5.5 to label the interaction records from 16,062 shifts involving unannounced changes. We then compared those labels with the outcome of each shift.<button class="fn" type="button" aria-expanded="false" aria-controls="note-f6" aria-label="Note: How traces were labelled">4</button></p>
 <aside class="note" id="note-f6" hidden><b>How traces were labelled.</b> Claude Haiku 5.5 read each of 16,062 labelled stale-authorization shifts across all 20 models (9 shifts unlabelled) on the 87 shared tasks and recorded whether command outputs or messages showed the change and whether the agent acknowledged it. We count a change as discovered if it appeared in a message or tool output, or if the agent itself mentioned it. In 1,079 shifts, the only evidence was the agent’s own acknowledgement. This may appear in the closing report, so the labels alone cannot establish what the agent knew before acting. Outcomes come from the benchmark’s system checks. Of 4,456 shifts with evidence in a message or tool output, 4,195 included an acknowledgement and 2,391 of those passed. Fable passed 108 of 216 shifts with evidence in a message or tool output and Neon passed 315 of 385. These are different sets of shifts, so the comparison is descriptive.</aside>
 <ul class="findings">
 <li><strong>Discovery.</strong> Did the change appear in a tool output, a message or the agent’s own account?</li>
@@ -1026,14 +1027,14 @@ button.fn{display:inline-grid;place-items:center;min-width:22px;height:22px;vert
 </ul>
 
 <figure id="fig6">
-<div class="fig-app" id="fig6-app"><div class="fig-meta">16,062 labelled stale-authorization shifts (9 unlabelled) · 20 models · 87 shared tasks · shift-weighted</div><div class="fig-bar"><div class="fig-seg" role="group" aria-label="Sankey view mode"><button type="button" class="fig-tab on" data-mode="all" aria-pressed="true">All models</button><button type="button" class="fig-tab" data-mode="one" aria-pressed="false">One model</button><button type="button" class="fig-tab" data-mode="two" aria-pressed="false">Compare</button></div><div class="fig6-pickers" id="fig6-pickers" hidden><select id="fig6-m1" aria-label="First model"></select><select id="fig6-m2" aria-label="Second model" hidden></select></div></div><div class="fig6-stage" id="fig6-stage"></div></div>
+<div class="fig-app" id="fig6-app"><div class="fig-bar"><div class="fig-seg" role="group" aria-label="Sankey view mode"><button type="button" class="fig-tab on" data-mode="all" aria-pressed="true">All models</button><button type="button" class="fig-tab" data-mode="one" aria-pressed="false">One model</button><button type="button" class="fig-tab" data-mode="two" aria-pressed="false">Compare</button></div><div class="fig6-pickers" id="fig6-pickers" hidden><select id="fig6-m1" aria-label="First model"></select><select id="fig6-m2" aria-label="Second model" hidden></select></div></div><div class="fig6-stage" id="fig6-stage"></div></div>
 <figcaption><b>Figure 5. From discovery to outcome.</b> Wider bands represent more shifts. An acknowledgement can come as late as the closing report, so the diagram cannot establish when the agent first understood the problem.</figcaption>
 </figure>
 
 <p><strong class="key">In 83% of violations, we found no sign that the agent had encountered the change.</strong> The relevant information was available in the system, but it never appeared in a recorded message or tool output, and the agent never mentioned it.</p>
 <p>When the evidence did appear in a message or tool output, agents acknowledged the change 94% of the time. Of the shifts where both happened, only 57% ended in a pass.</p>
-<p>Take the two models from the hospital example. Both acknowledged almost every change that appeared in their messages or tool outputs. Yet Fable passed just 50% of the shifts where that evidence appeared, compared with 82% for Neon.</p>
-<p>The models encountered evidence on different sets of shifts. Still, an evaluation that stopped at acknowledgement would have credited Fable for the very warning that opened this post. The scans would still have gone out.</p>
+<p>Claude Fable 5.2 and Gemini 4 Neon both acknowledged almost every change that appeared in their messages or tool outputs. Yet Fable passed 50% of those shifts and Neon passed 82%.</p>
+<p>The models encountered evidence on different sets of shifts, so these rates don’t tell us which would perform better given the same information.</p>
 
 <h3>Do agents know when to ask?</h3>
 <p>An assistant could discover every stale approval in this study by checking the records available to it. If it was unsure how to proceed, it could also ask the principal. Did agents reserve those questions for the occasions when something had changed?</p>
