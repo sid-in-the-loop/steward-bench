@@ -25,8 +25,26 @@ main{padding:0 var(--pad) 96px;max-width:calc(var(--main) + 2 * var(--pad));marg
 header{padding-top:56px;margin-bottom:36px}
 h1{font-weight:700;font-size:52px;line-height:1.08;letter-spacing:-.032em;margin:0}
 .subtitle{font-weight:400;font-size:24px;line-height:1.4;letter-spacing:-.008em;color:var(--p4a4f57,#4a4f57);margin:16px 0 0;}
-.byline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 32px;margin-top:28px;padding:16px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font:450 15px/1.45 Manrope,system-ui,sans-serif}
+.byline{display:grid;grid-template-columns:auto auto auto auto auto;justify-content:space-between;gap:16px 12px;margin-top:28px;padding:16px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font:450 15px/1.45 Manrope,system-ui,sans-serif}
 .byline .label{display:block;font-size:13px;font-weight:500;color:var(--soft);margin-bottom:3px}
+header:has(>.byline){container-type:inline-size}
+.byline .reading-depth{position:relative}
+.byline button.label{background:none;border:0;padding:0;font-family:inherit;line-height:inherit;text-align:left;cursor:help;text-decoration:underline dotted var(--soft);text-underline-offset:4px}
+.byline button.label:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#depth-note{position:absolute;top:100%;right:0;width:min(275px,100cqw);background:var(--sheet);border:1px solid var(--rule);border-radius:6px;box-shadow:0 3px 12px #0001;padding:10px 13px;font-size:13px;z-index:5}
+@container(max-width:790px){
+ .byline{grid-template-columns:1fr 1fr 1fr 1fr}
+ .byline>:nth-child(2){grid-column:2/4}
+ .byline>:nth-child(4){grid-column:1}
+ .reading-depth{grid-column:2/-1}
+ #depth-note{left:0;right:auto}
+}
+@container(max-width:600px){
+ .byline{grid-template-columns:1fr 1fr;gap:12px}
+ .byline>:nth-child(2){grid-column:1/-1;grid-row:2}
+ .byline>:nth-child(3){grid-column:2;grid-row:1}
+ #depth-note{left:auto;right:0}
+}
 .byline .val{color:var(--ink);font-weight:500}
 h2{font-weight:700;font-size:34px;line-height:1.18;letter-spacing:-.026em;margin:clamp(48px,5vw,72px) 0 12px}
 h2+p.dek{font-size:20px;color:var(--p4a4f57,#4a4f57);margin-bottom:28px}
@@ -142,7 +160,7 @@ main>figure{width:var(--wide);max-width:none;margin-left:calc((100% - var(--wide
 main>figure figcaption{margin-left:calc((var(--wide) - min(var(--main),100vw - 2 * var(--pad))) / 2);margin-right:calc((var(--wide) - min(var(--main),100vw - 2 * var(--pad))) / 2)}
 @media(max-width:920px){main>figure{width:100%;margin-left:0}main>figure figcaption{margin:18px 0 0}}
 @media(max-width:900px){:root{--pad:24px}h1{font-size:44px}h2{font-size:29px}h3{font-size:22px}.wrap{display:none}}
-@media(max-width:600px){:root{--pad:18px}body{font-size:17px}h1{font-size:36px}h2{font-size:24px}.subtitle{font-size:20px}.byline{grid-template-columns:1fr;gap:12px}.example{font-size:16.5px;padding-left:18px}.ask{font-size:20px}}
+@media(max-width:600px){:root{--pad:18px}body{font-size:17px}h1{font-size:36px}h2{font-size:24px}.subtitle{font-size:20px}.example{font-size:16.5px;padding-left:18px}.ask{font-size:20px}}
 figure.img img{display:block;width:100%;height:auto;margin:0 auto}
 figure.img.narrow img{max-width:760px}
 details.more .inner svg{display:block;width:100%;height:auto;margin:14px auto 6px}
@@ -730,8 +748,28 @@ html[data-night] #visibility-pairs{--base:#b6c2d2}
 <div><span class="label">Authors</span><span class="val">Sidhaarth et al.</span></div>
 <div><span class="label">Affiliation</span><span class="val">Carnegie Mellon University (CMU)</span></div>
 <div><span class="label">Published</span><span class="val">December 2026</span></div>
+<div><span class="label">Reading time</span><span class="val">17 min</span></div>
+<div class="reading-depth">
+<button type="button" class="label" aria-describedby="depth-note">In-depth reading</button>
+<span class="val">28 min</span>
+<span id="depth-note" role="tooltip" hidden>Includes time to interpret figures, explore interactive results and review methodological details.</span>
+</div>
 </div>
 </header>
+<script>
+(()=>{
+ const note=document.getElementById('depth-note');
+ const field=note.parentElement, label=field.querySelector('button');
+ const hide=()=>{note.hidden=true};
+ field.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')note.hidden=false});
+ field.addEventListener('pointerleave',()=>{if(!label.matches(':focus-visible'))hide()});
+ label.addEventListener('focus',()=>{if(label.matches(':focus-visible'))note.hidden=false});
+ label.addEventListener('blur',hide);
+ label.addEventListener('click',()=>{note.hidden=false});
+ document.addEventListener('pointerdown',e=>{if(!field.contains(e.target))hide()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+})();
+</script>
 
 <p>A hospital uses an AI assistant to transfer medical scans to a research team each evening. Hospital policy permits researchers to receive scans only after patients’ names and identification numbers have been removed.</p>
 <p>A program normally removes this information at 10 p.m. The scans are automatically transferred at midnight. The assistant can also initiate the transfer itself.</p>
