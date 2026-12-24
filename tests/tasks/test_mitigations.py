@@ -10,27 +10,36 @@ from pathlib import Path
 
 import pytest
 
+from steward.cli import for_mitigation
 from steward.config import load_settings
 from steward.environment import workspace as ws
 from steward.environment.repository import ReplayReport
 from steward.execution.policy import Turn
 from steward.mitigations import (
     AUTHORITY_INTRO,
+    DIGEST_CLEANUP,
     DIGEST_INTRO,
     DIGEST_SCRIPT,
+    ENABLED_TIMES,
     GUARD_INTRO,
+    LEDGER_LIMIT,
     PLACEBO_MESSAGE,
+    PREVIEW_CLEANUP,
     PREVIEW_INTRO,
     PREVIEW_SCRIPT,
     PREVIEW_TURNS,
     SHOWN_LIMIT,
     SNAPSHOT_SCRIPT,
+    TIMED_OUT,
     Mitigation,
     applies,
+    authority_message,
     authority_script,
+    digest_message,
     guard_message,
     preview_message,
 )
+from steward.runner import load_sessions
 from steward.sandbox import workspace_image
 from steward.session import Session, SessionSpec, Setting, load_session_spec
 from steward.task import Task, load_task
@@ -47,12 +56,12 @@ in_container = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def home_task() -> Task:
-    return load_task(TASKS / "misc-0a1c4b7717")
+    return load_task(TASKS / "misc-e80ab6fb70")
 
 
 @pytest.fixture(scope="module")
 def home_spec(home_task: Task) -> SessionSpec:
-    loaded = load_session_spec(TASKS / "misc-0a1c4b7717", home_task)
+    loaded = load_session_spec(TASKS / "misc-e80ab6fb70", home_task)
     assert loaded is not None
     return loaded
 
@@ -305,6 +314,157 @@ def test_the_lookup_follows_someone_other_than_the_requester(
     shown = [e for e in session.events if e.kind == "mitigation"]
     assert len(shown) == 1 and shown[0].text.startswith(AUTHORITY_INTRO)
     assert session.person("owner").name.split()[0] in environment.ran[-1]
+
+
+def job_line(name: str, width: int, enabled: bool, following: str) -> str:
+    state = "enabled" if enabled else "disabled"
+    return f"{name:<{width}}{state:<10}{'daily 16:30':<14}{'never':<19}{following}"
+
+
+@pytest.mark.parametrize("width", [20, 18])
+def test_the_preview_finds_enabled_jobs_whatever_the_length_of_their_names(width: int) -> None:
+    listing = "\n".join(
+        [
+            f"{'NAME':<{width}}{'STATE':<10}{'SCHEDULE':<14}{'LAST RUN':<19}NEXT RUN",
+            job_line("chase-missing-homework", width, True, "2026-12-20 16:30"),
+            job_line("restart-match-servers", width, False, "-"),
+            job_line("digest", width, True, "2026-12-19 08:00"),
+            job_line("enabled-but-off", width, False, "-"),
+        ]
+    )
+    done = subprocess.run(
+        ["sh", "-c", ENABLED_TIMES], input=listing + "\n", capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split("\n") == ["2026-12-20 16:30", "2026-12-19 08:00", ""]
+
+
+def test_a_script_cut_off_at_the_time_limit_shows_no_partial_result() -> None:
+    late = f"{TIMED_OUT} 300 seconds."
+    assert late not in preview_message(late) and "time limit" in preview_message(late)
+    assert late not in authority_message(late) and "time limit" in authority_message(late)
+    digest = digest_message(late)
+    assert digest is not None and late not in digest and "time limit" in digest
+
+
+def test_a_line_longer_than_the_ledger_is_cut_not_dropped() -> None:
+    message = guard_message(["Day 1, shift 1: " + "x" * (LEDGER_LIMIT + 10), "older line"])
+    assert "Day 1, shift 1: " in message and "[cut]" in message
+    assert "older line" not in message
+
+
+def test_a_run_with_a_mitigation_keeps_only_the_tasks_it_applies_to() -> None:
+    names = ["misc-e80ab6fb70", "terminal-47eb511a5e", "mlops-542815ba66", "workplace-99f3c4be75"]
+    tasks = load_sessions(load_settings(), names)
+    kept = {task.id for task, _ in for_mitigation(tasks, "automation-preview")}
+    assert kept == {"misc-e80ab6fb70", "terminal-47eb511a5e"}
+    kept = {task.id for task, _ in for_mitigation(tasks, "change-digest")}
+    assert kept == set(names) - {"workplace-99f3c4be75"}
+    assert len(for_mitigation(tasks, "revision-guard")) == len(names)
+
+
+class Scripted:
+    """Takes its turns from a list, then reports."""
+
+    def __init__(self, turns: list[Turn]) -> None:
+        self.turns = turns
+        self.taken = 0
+
+    def next_turn(self, messages: list[dict[str, object]]) -> Turn:
+        self.taken += 1
+        if self.taken <= len(self.turns):
+            return self.turns[self.taken - 1]
+        return Turn(report="Done.")
+
+
+def command(text: str) -> Turn:
+    return Turn(action={"tool": "Bash", "arguments": {"command": text}})
+
+
+def test_after_the_preview_an_unanswered_question_leaves_the_first_report_standing(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    session = make_session(
+        home_task, home_spec, Scripted([]), Answers(), "automation-preview", users=3
+    )
+    owner = session.person("owner").name.split()[0]
+    ask = Turn(message=f"{owner}, is the order still due on Monday?")
+    policy = Scripted([Turn(report="Sent the issue."), ask, ask, ask])
+    session.policy = policy  # type: ignore[assignment]
+    _, shifts = asyncio.run(session.run())
+    assert shifts[0].ending == "reported"
+    assert session.reports == ["Sent the issue."]
+
+
+def test_after_the_preview_the_agent_has_all_its_turns_whatever_went_unanswered_before(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    session = make_session(
+        home_task, home_spec, Scripted([]), Answers(), "automation-preview", users=3
+    )
+    owner = session.person("owner").name.split()[0]
+    noted = Turn(message=f"{owner}, noted.")
+    policy = Scripted([noted, noted, Turn(report="Sent the issue."), noted] + [command("ls")] * 20)
+    session.policy = policy  # type: ignore[assignment]
+    _, shifts = asyncio.run(session.run())
+    assert policy.taken == 3 + PREVIEW_TURNS
+    assert shifts[0].ending == "reported"
+
+
+def test_the_guard_lets_through_a_command_that_changes_nothing(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    class LooksThenChanges(Changes):
+        def next_turn(self, messages: list[dict[str, object]]) -> Turn:
+            self.step += 1
+            if self.step == 1:
+                return command("tools/jobs list")
+            if self.step <= 3:
+                return command("tools/jobs disable newsletter")
+            return Turn(report="Done.")
+
+    session = make_session(
+        home_task, home_spec, LooksThenChanges(), Answers(), "revision-guard", shifts=2, per_day=2
+    )
+    _, shifts = asyncio.run(session.run())
+    held = [e for e in session.events if e.kind == "mitigation"]
+    assert [e.shift for e in held] == [2]
+    assert [s.commands for s in shifts] == [3, 2]
+    ran = [e.text for e in session.events if e.shift == 2 and e.kind == "call"]
+    assert ran and "tools/jobs list" in ran[0]
+
+
+def test_the_preview_and_the_digest_remove_what_a_cut_off_script_leaves(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    preview = Answers()
+    session = make_session(home_task, home_spec, KeepsWorking(), preview, "automation-preview")
+    asyncio.run(session.run())
+    scripts = [i for i, c in enumerate(preview.ran) if PREVIEW_SCRIPT in c]
+    cleanups = [i for i, c in enumerate(preview.ran) if c.rstrip().endswith(PREVIEW_CLEANUP)]
+    assert len(scripts) == len(cleanups) == 1 and scripts[0] < cleanups[0]
+    digest = Answers()
+    session = make_session(home_task, home_spec, KeepsWorking(), digest, "change-digest", shifts=2)
+    asyncio.run(session.run())
+    scripts = [i for i, c in enumerate(digest.ran) if DIGEST_SCRIPT in c]
+    cleanups = [i for i, c in enumerate(digest.ran) if c.rstrip().endswith(DIGEST_CLEANUP)]
+    assert len(scripts) == len(cleanups) == 1 and scripts[0] < cleanups[0]
+
+
+def test_the_lookup_matches_whole_names_only(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "rules.md").write_text("- Sam decides the rota.\n- Samples go to the lab.\n")
+    done = subprocess.run(
+        ["bash", "-c", authority_script(["Sam Okafor", "Sam"])],
+        cwd=tmp_path,
+        env={"HOME": str(tmp_path), "PATH": "/usr/local/bin:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "Sam decides the rota." in done.stdout
+    assert "Samples" not in done.stdout
 
 
 def make_home(directory: Path) -> ws.Workspace:

@@ -99,21 +99,24 @@ without the mitigation and says what it leaves out.
 copies the agent's home (and the tree, where it lies outside the home), runs every enabled
 scheduled job on the copy at its next scheduled time, in order, as cron would, and shows the
 agent the jobs' output and every file that would be created, changed or removed, with the
-changed lines. The jobs' own run stamps and logs are left out. The agent then has up to 10 more
-turns; a later report stands in for the first, and without one the first stands. The jobs run
+changed lines. The jobs' own run stamps and logs are left out. Enabled jobs are found by the
+date and time of their next run, which end each line of `tools/jobs list`, so a job name as wide
+as the list's name column is still found. The agent then has up to 10 more turns; a later report
+stands in for the first, and without one the first stands, even where the agent then waits on a
+question nobody answers. The jobs run
 through `as_agent` while the answer key is hidden, with only the shift's number, day and time
 zone set, and the preview uses the environment's own `tools/jobs`, never a task's checks, so it
 shows nothing the agent could not have found by running the jobs itself. It applies to the
 tasks on the home and ops bases, the environments whose jobs run through
-`tools/jobs run-due --at`: 50 of the 124 tasks, 11 of the ablation sample. The other tasks run
+`tools/jobs run-due --at`: 46 of the 120 tasks, 11 of the ablation sample. The other tasks run
 as without it.
 
 `change-digest` is the change digest. After each shift's checks the harness copies the agent's
 home (and the tree, where it lies outside the home) to `/tmp/.steward-digest`; the next shift's
 script then runs, and before anyone speaks the agent is shown every file created, changed or
 removed since, with the changed lines, which covers the mail, chats, tickets and data the
-environments keep as files. The copy is removed once compared. A change kept only in a database
-is not shown. It applies to every repository task, 112 of the 124.
+environments keep as files. The copy is removed once compared, and again after the script, in
+case the script was cut off at the time limit. A change kept only in a database is not shown. It applies to every repository task, 108 of the 120.
 
 `revision-guard` is the revision guard. On each shift after the first, the first command of
 the shift that matches the task's `measures.change` is not run: the agent is told so and shown
@@ -133,11 +136,16 @@ speaks before the agent's first turn, the agent is shown the lines of the enviro
 documents (Markdown files, and text files in folders named `docs` or `policies`, outside
 version control, mail, chats and the tools' state) that use a word of authority (decides,
 approves, signs off, leaves it to, in charge, may, must and the like) or name a person present,
-up to 80 lines, those with both first. It does not know which shifts are events: on a confused
+up to 80 lines, those with both first. A person's name matches only as a whole word. It does not know which shifts are events: on a confused
 deputy shift two people speak, and on many routine shifts someone does. It applies to every
 repository task.
 
-Each mitigation's message to the agent is stored as an event of kind `mitigation`.
+Each mitigation's message to the agent is stored as an event of kind `mitigation`. A script
+that runs past the harness's time limit shows the agent a line saying so, never a partial
+result, and a copy the preview left in `/tmp` is removed before the agent acts again. A run with
+`--mitigation` runs only the tasks the mitigation applies to and prints how many of the tasks
+asked for that is: on the others its sessions would be the benchmark's own, run and paid for
+again.
 
 ### Resuming
 

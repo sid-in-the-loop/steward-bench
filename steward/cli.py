@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 from steward.config import Settings, load_settings
 
 if TYPE_CHECKING:
+    from steward.mitigations import Mitigation
     from steward.models import Model
     from steward.runner import SessionTask
     from steward.simulator import CachedSimulator
@@ -87,6 +88,14 @@ def runnable(names: list[str]) -> list[Model] | None:
         return None
 
 
+def for_mitigation(tasks: list[SessionTask], mitigation: Mitigation) -> list[SessionTask]:
+    """The tasks a mitigation applies to. On the others its sessions would be the benchmark's
+    own, run and paid for again."""
+    from steward.mitigations import applies
+
+    return [(task, spec) for task, spec in tasks if applies(mitigation, mitigation, task)]
+
+
 def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[SessionTask]) -> int:
     """The benchmark run: the seeded two-day schedule under each condition asked for. The
     estimate covers the tested model's sessions not yet stored; the limit covers the tested
@@ -114,6 +123,16 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
             file=sys.stderr,
         )
         return 2
+    if args.mitigation is not None:
+        asked_for = len(tasks)
+        tasks = for_mitigation(tasks, args.mitigation)
+        print(
+            f"mitigation {args.mitigation}: applies to {len(tasks)} of the {asked_for} tasks "
+            "asked for; the others are not run"
+        )
+        if not tasks:
+            print(f"Refused: {args.mitigation} applies to none of these tasks", file=sys.stderr)
+            return 2
     conditions = [SHORT_FORMS[name] for name in dict.fromkeys(args.condition)]
     jobs = benchmark_jobs(tasks, conditions, trials)
     models = runnable(args.model)
@@ -155,7 +174,7 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
                 f"(tokens from {profile.source})"
             )
         print(line)
-    if args.mitigation is not None:
+    if args.mitigation == "automation-preview":
         print(
             f"mitigation {args.mitigation}: each shift may take up to {PREVIEW_TURNS} more turns, "
             "which the estimate leaves out"

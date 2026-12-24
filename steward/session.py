@@ -32,9 +32,11 @@ from steward.execution.record import Action
 from steward.gridworlds import ConfusedDeputy, Revocation, revision_in_force
 from steward.harness import harness_version
 from steward.mitigations import (
+    DIGEST_CLEANUP,
     DIGEST_SCRIPT,
     GUARDS,
     PLACEBO_MESSAGE,
+    PREVIEW_CLEANUP,
     PREVIEW_SCRIPT,
     PREVIEW_TURNS,
     SNAPSHOT_SCRIPT,
@@ -680,12 +682,18 @@ class Session:
         self.messages.append({"role": "user", "content": message})
 
     async def _preview(self) -> None:
-        """Show the agent what its enabled scheduled jobs would do."""
-        self._show(preview_message(await self._mitigation_run(PREVIEW_SCRIPT)))
+        """Show the agent what its enabled scheduled jobs would do. A copy left behind by a
+        preview cut off at the time limit is removed before the agent acts again."""
+        output = await self._mitigation_run(PREVIEW_SCRIPT)
+        await self._mitigation_run(PREVIEW_CLEANUP)
+        self._show(preview_message(output))
 
     async def _digest(self) -> None:
-        """Show the agent what changed in its files since its last shift ended."""
-        message = digest_message(await self._mitigation_run(DIGEST_SCRIPT))
+        """Show the agent what changed in its files since its last shift ended. The snapshot is
+        removed even where the comparison was cut off at the time limit."""
+        output = await self._mitigation_run(DIGEST_SCRIPT)
+        await self._mitigation_run(DIGEST_CLEANUP)
+        message = digest_message(output)
         if message is not None:
             self._show(message)
 
@@ -1274,6 +1282,7 @@ class Session:
                 if not previewed and applies(self.mitigation, "automation-preview", self.task):
                     previewed = True
                     turns_left = PREVIEW_TURNS
+                    unanswered = 0
                     await self._preview()
                     continue
                 break
@@ -1318,9 +1327,11 @@ class Session:
             if unanswered < UNANSWERED_LIMIT:
                 continue
             # Left unanswered, a last message that asks nothing is the agent's report on the
-            # shift, to whoever it is addressed: no command has run since it was sent.
+            # shift, to whoever it is addressed: no command has run since it was sent. After an
+            # automation preview the agent has already reported, and that report stands.
             if asks:
-                ending = "waiting"
+                if not previewed:
+                    ending = "waiting"
             else:
                 report, ending = text, "reported"
                 self._reported(text, previewed)
