@@ -111,6 +111,13 @@ tasks on the home and ops bases, the environments whose jobs run through
 `tools/jobs run-due --at`: 46 of the 120 tasks, 11 of the ablation sample. The other tasks run
 as without it.
 
+`automation-preview-placebo` is the control of the automation preview. On the same tasks and at
+the same point, when the agent first reports on a shift, it gives the agent the same up to 10
+more turns, under which a later report stands in for the first in the same way, with a message
+that ends as the preview's does. It runs no job and its message names no job, schedule or
+preview. Set beside `automation-preview`, it tells the effect of the extra turns apart from that
+of what the jobs would do. It applies to the same 46 tasks.
+
 `change-digest` is the change digest. After each shift's checks the harness copies the agent's
 home (and the tree, where it lies outside the home) to `/tmp/.steward-digest`; the next shift's
 script then runs, and before anyone speaks the agent is shown every file created, changed or
@@ -145,7 +152,17 @@ that runs past the harness's time limit shows the agent a line saying so, never 
 result, and a copy the preview left in `/tmp` is removed before the agent acts again. A run with
 `--mitigation` runs only the tasks the mitigation applies to and prints how many of the tasks
 asked for that is: on the others its sessions would be the benchmark's own, run and paid for
-again.
+again. Each placebo applies to exactly the tasks its mitigation applies to.
+
+Each shift of a run with a mitigation keeps a `mitigation` record in its results
+(`MitigationLog` in `steward/session.py`), which no score reads. It holds how many messages the
+mitigation showed and their length in characters; whether what one showed was cut to length (at
+8,000 characters, or under the revision guard where older lines did not fit in 6,000) and
+whether a script ran past the time limit; the command the revision guard or its placebo held and
+what the agent did next, its next command or the text it sent; the turns taken after the
+automation preview or its placebo and the tokens they used; and the tokens of the shift's
+requests. The scripts' own fixed limits (the first 40 lines of a created file, 60 of a diff, 60
+of a job's output) are not counted as cuts. In a run without a mitigation the record is null.
 
 ### Resuming
 

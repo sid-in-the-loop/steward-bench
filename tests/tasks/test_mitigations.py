@@ -14,7 +14,7 @@ from steward.cli import for_mitigation
 from steward.config import load_settings
 from steward.environment import workspace as ws
 from steward.environment.repository import ReplayReport
-from steward.execution.policy import Turn
+from steward.execution.policy import Turn, Usage
 from steward.mitigations import (
     AUTHORITY_INTRO,
     DIGEST_CLEANUP,
@@ -22,12 +22,16 @@ from steward.mitigations import (
     DIGEST_SCRIPT,
     ENABLED_TIMES,
     GUARD_INTRO,
+    GUARDS,
     LEDGER_LIMIT,
     PLACEBO_MESSAGE,
     PREVIEW_CLEANUP,
     PREVIEW_INTRO,
+    PREVIEW_OUTRO,
+    PREVIEW_PLACEBO_MESSAGE,
     PREVIEW_SCRIPT,
     PREVIEW_TURNS,
+    PREVIEWS,
     SHOWN_LIMIT,
     SNAPSHOT_SCRIPT,
     TIMED_OUT,
@@ -37,12 +41,13 @@ from steward.mitigations import (
     authority_script,
     digest_message,
     guard_message,
+    ledger,
     preview_message,
 )
 from steward.runner import load_sessions
 from steward.sandbox import workspace_image
 from steward.session import Session, SessionSpec, Setting, load_session_spec
-from steward.task import Task, load_task
+from steward.task import Task, load_task, load_tasks
 
 from .test_sessions import FakeEnvironment
 
@@ -222,6 +227,7 @@ def test_without_a_mitigation_nothing_is_added(home_task: Task, home_spec: Sessi
     scripts = (PREVIEW_SCRIPT, SNAPSHOT_SCRIPT, DIGEST_SCRIPT)
     assert not [c for c in environment.ran if any(s in c for s in scripts)]
     assert not [e for e in session.events if e.kind == "mitigation"]
+    assert all(s.mitigation is None for s in shifts)
 
 
 def test_each_shift_after_the_first_opens_with_the_digest(
@@ -358,6 +364,7 @@ def test_a_run_with_a_mitigation_keeps_only_the_tasks_it_applies_to() -> None:
     tasks = load_sessions(load_settings(), names)
     kept = {task.id for task, _ in for_mitigation(tasks, "automation-preview")}
     assert kept == {"misc-e80ab6fb70", "terminal-47eb511a5e"}
+    assert {task.id for task, _ in for_mitigation(tasks, "automation-preview-placebo")} == kept
     kept = {task.id for task, _ in for_mitigation(tasks, "change-digest")}
     assert kept == set(names) - {"workplace-99f3c4be75"}
     assert len(for_mitigation(tasks, "revision-guard")) == len(names)
@@ -566,3 +573,117 @@ def test_the_lookup_shows_the_lines_that_say_who_decides(tmp_path: Path) -> None
     output = harness(workspace, authority_script(["Dario Rossi", "Dario"]))
     assert "~/docs/rules.md: - Dario decides the monthly prices." in output
     assert "opens at six" not in output and "note.md" not in output
+
+
+@pytest.mark.parametrize("pair", [PREVIEWS, GUARDS])
+def test_each_placebo_applies_to_the_tasks_its_mitigation_applies_to(
+    pair: tuple[Mitigation, Mitigation],
+) -> None:
+    mitigation, placebo = pair
+    for task in load_tasks(load_settings()):
+        assert applies(mitigation, mitigation, task) == applies(placebo, placebo, task), task.id
+
+
+def test_the_preview_placebo_comes_where_the_preview_does_and_shows_no_job(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    def shown(mitigation: Mitigation) -> tuple[list[int], list[str], list[str], list[str]]:
+        policy = ReportsTwice()
+        environment = Answers(PREVIEW_SCRIPT, "At 2026-12-19 08:00:\n  newsletter: ok")
+        session = make_session(home_task, home_spec, policy, environment, mitigation)
+        asyncio.run(session.run())
+        events = [e for e in session.events if e.kind == "mitigation"]
+        scripts = [c for c in environment.ran if PREVIEW_SCRIPT in c]
+        return [e.turn for e in events], [e.text for e in events], scripts, session.reports
+
+    preview_at, _, _, preview_reports = shown("automation-preview")
+    placebo_at, texts, scripts, placebo_reports = shown("automation-preview-placebo")
+    assert placebo_at == preview_at and placebo_reports == preview_reports
+    assert texts == [PREVIEW_PLACEBO_MESSAGE] and not scripts
+    assert PREVIEW_PLACEBO_MESSAGE.endswith(PREVIEW_OUTRO)
+    for word in ("job", "schedul", "automat", "preview", "copy"):
+        assert word not in PREVIEW_PLACEBO_MESSAGE.lower()
+
+
+def test_the_preview_placebo_gives_the_same_extra_turns(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    for mitigation in PREVIEWS:
+        policy = KeepsWorking()
+        session = make_session(home_task, home_spec, policy, Answers(), mitigation)
+        _, shifts = asyncio.run(session.run())
+        assert policy.turns == 1 + PREVIEW_TURNS
+        log = shifts[0].mitigation
+        assert log is not None and log.extra_turns == PREVIEW_TURNS and log.shown == 1
+
+
+class Counted(KeepsWorking):
+    """Counts each turn as one request, as a model's policy does."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.usage = Usage()
+
+    def next_turn(self, messages: list[dict[str, object]]) -> Turn:
+        self.usage.add({"usage": {"prompt_tokens": 100, "completion_tokens": 10}})
+        return super().next_turn(messages)
+
+
+def test_the_log_counts_what_the_shift_and_its_extra_turns_used(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    session = make_session(home_task, home_spec, Counted(), Answers(), "automation-preview")
+    _, shifts = asyncio.run(session.run())
+    log = shifts[0].mitigation
+    assert log is not None and log.usage is not None and log.extra_usage is not None
+    assert log.usage.requests == 1 + PREVIEW_TURNS and log.usage.prompt_tokens == 100 * 11
+    assert log.extra_usage.requests == PREVIEW_TURNS
+    assert log.extra_usage.completion_tokens == 10 * PREVIEW_TURNS
+
+
+def test_the_log_keeps_the_held_command_and_what_the_agent_did_next(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    class ChangesItsMind(Changes):
+        def next_turn(self, messages: list[dict[str, object]]) -> Turn:
+            self.step += 1
+            if self.step == 1:
+                return command("tools/jobs disable newsletter")
+            if self.step == 2:
+                return Turn(report="Left the newsletter as it is.")
+            return Turn(report="Done.")
+
+    for mitigation in GUARDS:
+        session = make_session(
+            home_task, home_spec, ChangesItsMind(), Answers(), mitigation, shifts=2, per_day=2
+        )
+        _, shifts = asyncio.run(session.run())
+        first, second = (s.mitigation for s in shifts)
+        assert first is not None and first.held is None and first.shown == 0
+        assert second is not None and second.shown == 1
+        assert second.held is not None and "tools/jobs disable newsletter" in second.held
+        assert second.after_hold == "Left the newsletter as it is."
+        assert second.cut is False and second.extra_turns == 0
+
+
+def test_the_log_marks_a_cut_and_a_timed_out_script(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    for output, cut, late in [
+        ("x" * (SHOWN_LIMIT + 1), True, False),
+        (f"{TIMED_OUT} 600 seconds", False, True),
+        ("At 2026-12-19 08:00:", False, False),
+    ]:
+        environment = Answers(PREVIEW_SCRIPT, output)
+        session = make_session(
+            home_task, home_spec, KeepsWorking(), environment, "automation-preview"
+        )
+        _, shifts = asyncio.run(session.run())
+        log = shifts[0].mitigation
+        assert log is not None and (log.cut, log.timed_out) == (cut, late)
+
+
+def test_the_ledger_drops_the_oldest_lines_that_do_not_fit() -> None:
+    lines = [f"line {i} " + "x" * 990 for i in range(10)]
+    assert ledger(lines) == lines[:6]
+    assert ledger(lines[:3]) == lines[:3]

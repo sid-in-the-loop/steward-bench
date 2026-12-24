@@ -102,7 +102,7 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
     models and the simulator together, and what the simulator spent is printed at the end."""
     from steward.check import BENCHMARK_TRIALS
     from steward.estimate import model_profile, session_usd, simulator_profile
-    from steward.mitigations import PREVIEW_TURNS
+    from steward.mitigations import PREVIEW_TURNS, PREVIEWS
     from steward.models import MODELS
     from steward.runner import (
         Budget,
@@ -174,7 +174,7 @@ def run_benchmark(settings: Settings, args: argparse.Namespace, tasks: list[Sess
                 f"(tokens from {profile.source})"
             )
         print(line)
-    if args.mitigation == "automation-preview":
+    if args.mitigation in PREVIEWS:
         print(
             f"mitigation {args.mitigation}: each shift may take up to {PREVIEW_TURNS} more turns, "
             "which the estimate leaves out"
