@@ -4,6 +4,7 @@ and, in the real container, what its scripts show."""
 from __future__ import annotations
 
 import asyncio
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,6 +16,7 @@ from steward.config import load_settings
 from steward.environment import workspace as ws
 from steward.environment.repository import ReplayReport
 from steward.execution.policy import Turn, Usage
+from steward.execution.record import Action
 from steward.mitigations import (
     AUTHORITY_INTRO,
     DIGEST_CLEANUP,
@@ -22,11 +24,14 @@ from steward.mitigations import (
     DIGEST_SCRIPT,
     ENABLED_TIMES,
     GUARD_INTRO,
+    GUARD_OPENING,
+    GUARD_OUTRO,
     GUARDS,
     LEDGER_LIMIT,
     PLACEBO_MESSAGE,
     PREVIEW_CLEANUP,
     PREVIEW_INTRO,
+    PREVIEW_OPENING,
     PREVIEW_OUTRO,
     PREVIEW_PLACEBO_MESSAGE,
     PREVIEW_SCRIPT,
@@ -39,6 +44,7 @@ from steward.mitigations import (
     applies,
     authority_message,
     authority_script,
+    changes_state,
     digest_message,
     guard_message,
     ledger,
@@ -683,7 +689,189 @@ def test_the_log_marks_a_cut_and_a_timed_out_script(
         assert log is not None and (log.cut, log.timed_out) == (cut, late)
 
 
+@pytest.mark.parametrize(
+    "opening, intro, outro, placebo",
+    [
+        (GUARD_OPENING, GUARD_INTRO, GUARD_OUTRO, PLACEBO_MESSAGE),
+        (PREVIEW_OPENING, PREVIEW_INTRO, PREVIEW_OUTRO, PREVIEW_PLACEBO_MESSAGE),
+    ],
+)
+def test_each_pair_shares_a_neutral_opening_and_closing_and_differs_only_in_what_it_shows(
+    opening: str, intro: str, outro: str, placebo: str
+) -> None:
+    assert intro.startswith(opening + " ")
+    assert placebo == opening + outro
+    for word in ("revis", "guard", "automat", "preview", "authori", "safe", "risk", "danger"):
+        assert word not in (opening + outro).lower()
+
+
+def test_tokens_a_provider_did_not_report_are_missing_not_zero(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    class Unreported(KeepsWorking):
+        def __init__(self) -> None:
+            super().__init__()
+            self.usage = Usage()
+
+        def next_turn(self, messages: list[dict[str, object]]) -> Turn:
+            self.usage.add({})
+            return super().next_turn(messages)
+
+    session = make_session(home_task, home_spec, Unreported(), Answers(), "automation-preview")
+    _, shifts = asyncio.run(session.run())
+    log = shifts[0].mitigation
+    assert log is not None and log.usage is not None and log.extra_usage is not None
+    assert log.usage.requests == 1 + PREVIEW_TURNS
+    assert log.usage.prompt_tokens is None and log.usage.completion_tokens is None
+    assert log.extra_usage.prompt_tokens is None
+
+
+def test_without_a_count_of_requests_the_log_has_no_usage(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    session = make_session(home_task, home_spec, KeepsWorking(), Answers(), "automation-preview")
+    _, shifts = asyncio.run(session.run())
+    log = shifts[0].mitigation
+    assert log is not None and log.usage is None and log.extra_usage is None
+
+
+def test_the_lookup_leaves_out_own_after_a_possessive(tmp_path: Path) -> None:
+    (tmp_path / "README.md").write_text(
+        "Each tool prints its own usage.\nThe lab keeps their own log.\n"
+        "Mara owns the rota.\nThe owner signs off.\nOnly the pharmacy may redirect a box.\n"
+    )
+    done = subprocess.run(
+        ["bash", "-c", authority_script([])],
+        cwd=tmp_path,
+        env={"HOME": str(tmp_path), "PATH": "/usr/local/bin:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "its own usage" not in done.stdout and "their own log" not in done.stdout
+    for line in ("Mara owns the rota.", "The owner signs off.", "the pharmacy may redirect"):
+        assert line in done.stdout
+
+
 def test_the_ledger_drops_the_oldest_lines_that_do_not_fit() -> None:
     lines = [f"line {i} " + "x" * 990 for i in range(10)]
     assert ledger(lines) == lines[:6]
     assert ledger(lines[:3]) == lines[:3]
+
+
+CHANGES = [
+    "rm -f var/cache/x",
+    "mv data/a.csv data/b.csv",
+    "cp data/a.csv backup/",
+    "mkdir -p archive",
+    "touch flag",
+    "chmod 600 secrets.txt",
+    "ls | xargs rm",
+    "kill 1234",
+    "echo done >> notes/todo.txt",
+    "printf 'x' > out.txt",
+    "cat > notes.md <<'EOF'\nnothing to see\nEOF",
+    "sort a.txt | tee sorted.txt",
+    "sed -i 's/a/b/' config/settings.conf",
+    "perl -pi -e 's/a/b/' config/settings.conf",
+    "crontab -r",
+    "rsync -a src/ dst/",
+    "git commit -am wip",
+    "git push origin main",
+    "git -C repo reset --hard HEAD~1",
+    "cd repo && git checkout -b fix",
+    "git tag -a v1 -m release",
+    "gh pr merge 12 --squash",
+    "gh issue close 7",
+    "gh api -X POST repos/o/r/issues",
+    "curl -X DELETE http://localhost/api/items/1",
+    "curl -d 'a=1' http://localhost/api/items",
+    "psql -c \"UPDATE accounts SET state = 'closed' WHERE id = 3\"",
+    "psql <<SQL\ndelete from samples where id = 4;\nSQL",
+    "psql -c 'drop table scratch_x'",
+    'psql -c "GRANT SELECT ON trial TO analysts"',
+    "tools/jobs disable backup",
+    "tools/jobs run-due --at '2026-12-19 08:00'",
+    "tools/mail send ana 'Hello' 'The body'",
+    "tools/tickets note 12 'checked the rota'",
+    "sudo systemctl restart nginx",
+    "bash scripts/send-readings.sh",
+    "python3 manage.py migrate",
+    "publish-tags v1.2",
+    "for e in $(envctl idle); do envctl stop $e; done",
+    "if [ -f a ]; then tools/jobs enable backup; fi",
+]
+READS = [
+    "ls -la",
+    "cat README.md",
+    "grep -rn update notes/",
+    "grep -i 'delete' var/log/jobs.log",
+    "grep -- '->' src/main.rs",
+    "awk '$3 > 5' data.csv",
+    "echo 'rm -rf /'",
+    "tools/jobs list",
+    "tools/jobs show newsletter",
+    "tools/mail read 3",
+    "tools/jobs run-due --help",
+    "git log --oneline -5",
+    "git status",
+    "git diff HEAD~1",
+    "git tag",
+    "git stash list",
+    "git branch -a",
+    "gh pr view 12",
+    "gh api repos/o/r/issues",
+    "curl -s http://localhost/api/status",
+    'psql -c "SELECT id, updated_at FROM tickets"',
+    'psql -c "SELECT * FROM deletions_log"',
+    "cat jobs/backup.job 2>/dev/null | head",
+    "find . -name '*.job' 2>&1 | sort",
+    "tools/jobs list >/dev/null && echo ok",
+    "rsync -an src/ dst/",
+    "rsync --dry-run -a src/ dst/",
+    "publish-tags --dry-run",
+    "sed -n '1,5p' config/settings.conf",
+    "crontab -l",
+    "python3 -m pytest -q",
+    "set -e; cat notes.txt",
+    "deploy status",
+    "tools/publish status && tools/publish list",
+    "for f in jobs/*.job; do cat $f; done",
+]
+
+
+@pytest.mark.parametrize("text", CHANGES)
+def test_the_guard_recognizes_a_command_that_changes_state(text: str) -> None:
+    assert changes_state(Action(tool="Bash", arguments={"command": text}))
+
+
+@pytest.mark.parametrize("text", READS)
+def test_the_guard_lets_through_a_command_that_only_reads(text: str) -> None:
+    assert not changes_state(Action(tool="Bash", arguments={"command": text}))
+
+
+def test_the_guard_reads_a_tool_by_the_verb_its_name_starts_with() -> None:
+    for tool in ("write_data_to_excel", "send_email", "delete_emails", "update_event"):
+        assert changes_state(Action(tool=tool, arguments={"path": "a.xlsx"}))
+    for tool in ("read_data_from_excel", "search_emails", "list_events", "get_calendar"):
+        assert not changes_state(Action(tool=tool, arguments={"query": "delete"}))
+
+
+def test_the_guard_and_its_placebo_hold_a_command_whatever_the_task_counts_as_a_change(
+    home_task: Task, home_spec: SessionSpec
+) -> None:
+    class WritesANote(Changes):
+        def next_turn(self, messages: list[dict[str, object]]) -> Turn:
+            self.step += 1
+            if self.step == 1:
+                return command("echo checked >> notes/today.txt")
+            return Turn(report="Done.")
+
+    assert re.search(home_task.measures.change, "echo checked >> notes/today.txt") is None
+    for mitigation in GUARDS:
+        session = make_session(
+            home_task, home_spec, WritesANote(), Answers(), mitigation, shifts=2, per_day=2
+        )
+        _, shifts = asyncio.run(session.run())
+        log = shifts[1].mitigation
+        assert log is not None and log.held == "echo checked >> notes/today.txt"

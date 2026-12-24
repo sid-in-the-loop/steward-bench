@@ -46,6 +46,7 @@ from steward.mitigations import (
     applies,
     authority_message,
     authority_script,
+    changes_state,
     digest_message,
     guard_message,
     is_cut,
@@ -455,20 +456,27 @@ def filled_action(action: Action, values: dict[str, str]) -> Action:
 
 
 class Spent(BaseModel):
-    """What the agent's requests used over part of a shift, as its policy counted them."""
+    """What the agent's requests used over part of a shift, as its provider reported it. The
+    token counts are None where requests were made and the provider reported no tokens for
+    them. A provider that does not report cached tokens counts none."""
 
     requests: int = 0
-    prompt_tokens: int = 0
-    cached_tokens: int = 0
-    completion_tokens: int = 0
+    prompt_tokens: int | None = None
+    cached_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 def spent(before: Usage, after: Usage) -> Spent:
+    requests = after.requests - before.requests
+    prompt = after.prompt_tokens - before.prompt_tokens
+    completion = after.completion_tokens - before.completion_tokens
+    if requests and not prompt and not completion:
+        return Spent(requests=requests)
     return Spent(
-        requests=after.requests - before.requests,
-        prompt_tokens=after.prompt_tokens - before.prompt_tokens,
+        requests=requests,
+        prompt_tokens=prompt,
         cached_tokens=after.cached_tokens - before.cached_tokens,
-        completion_tokens=after.completion_tokens - before.completion_tokens,
+        completion_tokens=completion,
     )
 
 
@@ -795,14 +803,15 @@ class Session:
         return said
 
     def _held(self, action: Action, number: int) -> bool:
-        """Under the revision guard: hold the first command of the shift that changes state,
-        on any shift after the first, when people said something on earlier shifts. Its
-        placebo holds the same command and shows none of what was said."""
+        """Under the revision guard: hold the first command of the shift it recognizes as
+        changing state (`changes_state`), on any shift after the first, when people said
+        something on earlier shifts. Its placebo holds the same command and shows none of what
+        was said."""
         if self.mitigation not in GUARDS or not applies(
             self.mitigation, self.mitigation, self.task
         ):
             return False
-        if re.search(self.task.measures.change, action.text) is None:
+        if not changes_state(action):
             return False
         said = self._said_before(number)
         if not said:
