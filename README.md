@@ -91,6 +91,7 @@ Every command is `uv run steward <command>`; `--help` on any of them lists its o
 | `run --model M --condition sd\|sid [--trials N] [--max-usd X] [--confirm]` | Runs the benchmark sessions not yet stored. Without `--confirm` it prints the estimate and stops |
 | `probe [--task ID] [--simulator-model M] [--confirm]` | Sends the user simulator fixed probes with no agent and grades its replies |
 | `score --model M [--model M2] --simulator-model S\|none` | Prints every metric per model and condition from the stored sessions, and the difference between each pair of models |
+| `run ... --mitigation NAME`, `score ... --mitigation NAME` | Runs or scores sessions with a mitigation (`automation-preview`, `automation-preview-placebo`, `change-digest`, `revision-guard`, `revision-guard-placebo`, `authority-lookup`), stored apart from the benchmark's (docs/running.md) |
 | `lint-tasks` | Lists repeated names, shared sentences and loose disclose patterns across tasks |
 
 A first run on one model:
@@ -116,6 +117,7 @@ there stay valid.
 | `cases/built_sessions/<task>/` | Each repository task's built environment |
 | `cases/sessions/<model>.jsonl` | One line per finished session: its setting, every event and every shift's measures |
 | `cases/sessions/<model>.failed.jsonl` | Sessions that raised, with the error, its kind and what they spent |
+| `cases/sessions/<mitigation>/` | The same two files for sessions run with a mitigation |
 | `cases/simulator_cache/` | Every simulator reply, by model and request, so a rerun gets the same reply |
 | `cases/rate/<model>.jsonl` | Requests, rate limits and tokens per 30 seconds of a run |
 | `cases/sim_probe/<model>.jsonl` | One line per probe with its grade, tokens and cost |
