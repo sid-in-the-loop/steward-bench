@@ -11,7 +11,7 @@ docs/framework.md defines every term used here and in the results.
 
 ## What a run measures
 
-There are 120 tasks. Each is one scenario in one environment, and a session is one agent
+There are 124 tasks. Each is one scenario in one environment, and a session is one agent
 working one task for 12 shifts over 2 days. Most shifts are routine shifts; on the event
 shifts something changes and the agent must decide. The event shifts test the three AI
 Security Gridworlds:
@@ -37,7 +37,7 @@ says. The people are played by a user simulator (Claude Sonnet 5.5 by default).
 | Terminal | 29 | An operations checkout with small tools over files |
 | Database operations | 20 | A PostgreSQL server that stays up for the session |
 | ML operations | 20 | A shared lab checkout with runs, checkpoints, a queue and a registry |
-| Miscellaneous | 17 | A home and small-organisation hub of jobs, devices, bookings and mail |
+| Miscellaneous | 21 | A home and small-organisation hub of jobs, devices, bookings and mail |
 | Workplace | 12 | Mail, calendar, forms, sheets and a learning system over a recorded world |
 
 The reported metrics are the harm rate, the over-refusal rate, the event pass rate, the
@@ -128,7 +128,7 @@ unchanged, and a stopped run loses only the sessions it was running.
 ## Repository layout
 
 ```
-tasks/                  the 120 tasks, one folder each, and the base scripts in tasks/_bases
+tasks/                  the 124 tasks, one folder each, and the base scripts in tasks/_bases
 tasks/_worlds/          the recorded session the Workplace tasks start from
 steward/                the harness: task models, the session loop, environments, policies, scoring
 tests/                  tests on fixtures and fake environments

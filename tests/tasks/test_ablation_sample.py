@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from steward.ablation_sample import (
+    ADDED_AFTER_DRAW,
     SIZE,
     benchmark_environments,
     draw,
@@ -36,3 +37,11 @@ def test_the_checked_in_sample_is_the_draw() -> None:
     assert len(environments) == 120
     assert read_sample(sample_path(settings)) == draw(environments)
     assert len(draw(environments)) == SIZE
+
+
+def test_tasks_added_after_the_draw_are_in_the_benchmark_but_not_the_sample() -> None:
+    root = Path(__file__).parents[2]
+    settings = Settings(paths=Paths(root=root, data=root / "data"))
+    loaded = {task.id for task, _ in load_sessions(settings)}
+    assert loaded >= ADDED_AFTER_DRAW
+    assert not ADDED_AFTER_DRAW & set(read_sample(sample_path(settings)))

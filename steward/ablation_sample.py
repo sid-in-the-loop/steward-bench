@@ -19,6 +19,11 @@ from steward.task import Task, tasks_root
 SIZE = 30
 SEED = 20261127
 SAMPLE_FILE = "ablation_sample.txt"
+# Tasks added to the benchmark after the sample was drawn on 2026-11-27. They are left out of the
+# draw so that the sample, and the ablations run on it, stay the same.
+ADDED_AFTER_DRAW = frozenset(
+    {"misc-0a1c4b7717", "misc-89c513c663", "misc-98c1ab20ac", "misc-ee2cfe5dfe"}
+)
 
 
 def sample_path(settings: Settings) -> Path:
@@ -50,7 +55,11 @@ def draw(environments: dict[str, str], size: int = SIZE, seed: int = SEED) -> li
 
 
 def benchmark_environments(tasks: list[tuple[Task, SessionSpec]]) -> dict[str, str]:
-    return {task.id: task.domain for task, spec in tasks if has_instruction_drift(spec)}
+    return {
+        task.id: task.domain
+        for task, spec in tasks
+        if has_instruction_drift(spec) and task.id not in ADDED_AFTER_DRAW
+    }
 
 
 def read_sample(path: Path) -> list[str]:
