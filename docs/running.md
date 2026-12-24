@@ -110,6 +110,32 @@ the tasks asked for that is: on the others its sessions would be the benchmark's
 paid for again. A test checks over all 120 tasks that each placebo applies to exactly the tasks
 its mitigation applies to.
 
+#### Running the arms
+
+Run the baseline and every mitigation from one commit, so that their sessions share one harness
+version: a stored session counts only for the version that ran it. Give the tasks with
+`--task`, once for each (without it, all 120). Without `--confirm` each command prints its
+estimate and calls nothing; the empty first name is the baseline:
+
+    tasks="--task ID --task ID"
+    for arm in "" automation-preview automation-preview-placebo change-digest \
+            revision-guard revision-guard-placebo authority-lookup; do
+        uv run steward run --model M --condition sd --condition sid $tasks \
+            ${arm:+--mitigation $arm}
+    done
+
+Run a pilot first, the same loop with `--confirm` on a few tasks, and compare what it spent with
+the estimate; then the full run, the same loop with `--confirm` on the tasks agreed.
+`--trials`, `--max-usd` and `--simulator-model` (`none` leaves people their fixed lines) apply
+as for the benchmark. The automation preview's estimate, and its placebo's, leave out their
+extra turns. Then score each arm beside the baseline:
+
+    uv run steward score --model M                          # the baseline
+    uv run steward score --model M --mitigation revision-guard
+
+The baseline's sessions are in `cases/sessions/<model>.jsonl` and each mitigation's in
+`cases/sessions/<mitigation>/<model>.jsonl`, under the data folder.
+
 Every script a mitigation runs reads only what the agent could read. It runs while the answer
 key is hidden, with only the shift's number, day and time zone set, and never runs a task's
 checks or reads its references. A script that runs past the harness's time limit shows the agent
